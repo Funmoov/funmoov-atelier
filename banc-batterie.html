@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Funmoov — Banc batterie</title>
+<meta name="theme-color" content="#0a0a0c">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root{--bg:#0a0a0c;--card:#141418;--card2:#1c1c22;--line:#26262d;--txt:#ececee;--mut:#86868f;--amber:#edb64b;--amber2:#c9933a;--err:#ff5f6a;--ok:#54d98a;--radius:18px}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--txt);font-family:Inter,system-ui,Segoe UI,sans-serif;line-height:1.5}
+  main{max-width:820px;margin:0 auto;padding:20px 16px 60px}
+  h1{font-size:1.5rem;margin:8px 0 4px;text-align:center}
+  h3{margin:0 0 10px}
+  a{color:var(--amber)}
+  .muted{color:var(--mut);font-size:.9rem}
+  .center{text-align:center}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px 20px;margin:16px 0}
+  .card.danger{border-color:var(--err)}
+  .row{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line)}
+  .row:last-child{border-bottom:none}
+  .row .k{color:var(--mut);flex-shrink:0}
+  .row .v{text-align:right;font-weight:500;word-break:break-word}
+  .mono{font-family:'JetBrains Mono',Menlo,Consolas,monospace;font-size:.92em}
+  .accent{color:var(--amber);font-weight:600}
+  .actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin:14px 0}
+  button{padding:12px 22px;border:none;border-radius:12px;font-size:1rem;font-weight:600;background:var(--amber);color:#1a1405;cursor:pointer}
+  button:hover{background:var(--amber2)}
+  button.sec{background:var(--card2);color:var(--txt);border:1px solid var(--line)}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  input[type=text]{width:100%;margin:6px 0;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card2);color:var(--txt);font-family:'JetBrains Mono',Menlo,Consolas,monospace}
+  .cells{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:10px}
+  .cell{display:flex;flex-direction:column;align-items:center;padding:8px 4px;border-radius:10px;background:var(--card2)}
+  .cell .n{color:var(--mut);font-size:.75rem}
+  .cell .v{font-weight:600;font-size:.9rem}
+  pre{margin:0;white-space:pre-wrap;font-size:.8rem;max-height:260px;overflow:auto}
+  .hidden{display:none}
+  .banner{padding:14px;border-radius:12px;background:#2a1519;color:var(--err);margin:16px 0}
+  @media(max-width:520px){.cells{grid-template-columns:repeat(2,1fr)}}
+</style>
+</head>
+<body>
+<main>
+  <p class="muted"><a href="./">← Funmoov</a></p>
+  <h1>🔌 Banc batterie</h1>
+  <p class="muted center">Adaptateur série USB (9600 bauds) branché sur le BMS. Fais le pont TEST (ou DET + TEST), puis lis ou envoie dans la seconde qui suit : le BMS se rendort vite.</p>
+
+  <div id="unsupported" class="banner hidden">Web Serial n'est pas disponible : ouvre cette page dans Chrome ou Edge sur ordinateur.</div>
+
+  <div class="actions">
+    <button id="btnConnect">Connecter l'adaptateur</button>
+    <button id="btnRead" class="hidden">🔄 Lire l'état</button>
+    <button id="btnDisconnect" class="sec hidden">Déconnecter</button>
+  </div>
+
+  <div id="stateCards" class="hidden">
+    <section class="card"><h3>📊 État</h3><div id="stateRows"></div></section>
+    <section class="card"><h3>🔋 Cellules</h3><div id="cells" class="cells"></div><div id="cellRows"></div>
+      <div class="actions"><button id="btnBackup" class="sec">💾 Sauvegarder les registres</button></div></section>
+  </div>
+
+  <div id="tools" class="hidden">
+    <section class="card"><h3>🧹 Remise à zéro des cycles</h3>
+      <p class="muted">Vide le journal du BMS (« Log Clear »). À faire après un changement de cellules.</p>
+      <div class="actions"><button id="btnClearLog">Vider le journal</button></div></section>
+
+    <section class="card"><h3>🏷️ ESN</h3>
+      <p class="muted">14 caractères. Si la date reste vide, la date de fabrication actuelle est conservée.</p>
+      <input id="esn" type="text" maxlength="14" placeholder="D3A0220CH001M2" autocomplete="off">
+      <input id="esnDate" type="text" maxlength="8" placeholder="Date AAAAMMJJ (optionnel)" autocomplete="off">
+      <div class="actions"><button id="btnWriteEsn">Écrire l'ESN</button></div></section>
+
+    <section class="card danger"><h3>⚠️ Power Failure</h3>
+      <p class="muted">Efface le flag d'erreur « PF ». Ne le fais jamais sans avoir vérifié que les cellules sont saines.</p>
+      <label><input id="pfSafe" type="checkbox"> J'ai vérifié les cellules (aucune ne dérive, aucune n'est gonflée)</label>
+      <div class="actions"><button id="btnPf" class="sec" disabled>Effacer le flag PF</button></div></section>
+  </div>
+
+  <section class="card"><h3>📜 Journal</h3><pre id="log">—</pre></section>
+  <p class="muted center">Outil atelier indépendant — non affilié à VanMoof. Protocole : <a href="https://github.com/Knight1/vanmoof-bms" target="_blank" rel="noopener">Knight1/vanmoof-bms</a>.</p>
+</main>
+
+<script>
+var BMS = (() => {
+  var __defProp = Object.defineProperty;
+  var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+  var __export = (target, all) => {
+    for (var name in all)
+      __defProp(target, name, { get: all[name], enumerable: true });
+  };
+  var __copyProps = (to, from, except, desc) => {
+    if (from && typeof from === "object" || typeof from === "function") {
+      for (let key of __getOwnPropNames(from))
+        if (!__hasOwnProp.call(to, key) && key !== except)
+          __defProp(to, key, { get: () => from[key], enumerable: !(desc = __getOwnPropDesc(from, key)) || desc.enumerable });
+    }
+    return to;
+  };
+  var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+  var __publicField = (obj, key, value) => __defNormalProp(obj, typeof key !== "symbol" ? key + "" : key, value);
+
+  // bmsSerial.ts
+  var bmsSerial_exports = {};
+  __export(bmsSerial_exports, {
+    BMS_BAUD: () => BMS_BAUD,
+    BMS_SLAVE_ID: () => BMS_SLAVE_ID,
+    BmsLink: () => BmsLink,
+    REGISTER_COUNT: () => REGISTER_COUNT,
+    buildEsnRegisters: () => buildEsnRegisters,
+    buildReadFrame: () => buildReadFrame,
+    buildWriteMultipleFrame: () => buildWriteMultipleFrame,
+    crc16: () => crc16,
+    dateBytesFromRegisters: () => dateBytesFromRegisters,
+    dateBytesFromYmd: () => dateBytesFromYmd,
+    decodeState: () => decodeState,
+    esnFromRegisters: () => esnFromRegisters,
+    findModbusResponse: () => findModbusResponse,
+    isWebSerialSupported: () => isWebSerialSupported
+  });
+  var BMS_BAUD = 9600;
+  var BMS_SLAVE_ID = 170;
+  function crc16(bytes) {
+    let crc = 65535;
+    for (let i = 0; i < bytes.length; i++) {
+      crc ^= bytes[i];
+      for (let b = 0; b < 8; b++) {
+        crc = crc & 1 ? crc >> 1 ^ 40961 : crc >> 1;
+      }
+    }
+    return crc & 65535;
+  }
+  function withCrc(body) {
+    const crc = crc16(body);
+    return Uint8Array.from([...body, crc & 255, crc >> 8]);
+  }
+  function buildReadFrame(start, qty) {
+    return withCrc([BMS_SLAVE_ID, 3, start >> 8, start & 255, qty >> 8, qty & 255]);
+  }
+  function buildWriteMultipleFrame(start, regs) {
+    const body = [BMS_SLAVE_ID, 16, start >> 8, start & 255, regs.length >> 8, regs.length & 255, regs.length * 2];
+    for (const r of regs) body.push(r >> 8 & 255, r & 255);
+    return withCrc(body);
+  }
+  function findModbusResponse(buf, func, dataLen) {
+    for (let i = 0; i + 4 < buf.length; i++) {
+      if (buf[i] !== BMS_SLAVE_ID) continue;
+      if (buf[i + 1] === (func | 128) && i + 5 <= buf.length) {
+        const frame2 = Array.from({ length: 3 }, (_, k) => buf[i + k]);
+        const crc2 = crc16(frame2);
+        if (buf[i + 3] === (crc2 & 255) && buf[i + 4] === crc2 >> 8) {
+          return { data: [], error: buf[i + 2] };
+        }
+      }
+      if (buf[i + 1] !== func) continue;
+      const total = func === 3 ? 5 + dataLen : 8;
+      if (i + total > buf.length) continue;
+      const frame = Array.from({ length: total - 2 }, (_, k) => buf[i + k]);
+      const crc = crc16(frame);
+      if (buf[i + total - 2] !== (crc & 255) || buf[i + total - 1] !== crc >> 8) continue;
+      if (func === 3 && buf[i + 2] !== dataLen) continue;
+      return { data: func === 3 ? frame.slice(3) : frame.slice(2) };
+    }
+    return null;
+  }
+  var REG = {
+    fault: 2,
+    temp: 3,
+    voltage: 4,
+    soc: 5,
+    current: 6,
+    hw: 10,
+    sw: 11,
+    esn: 12,
+    // 7 registres = 14 caractères ASCII
+    date: 19,
+    // 2 registres : [0, année, mois, jour]
+    nominal: 21,
+    fullCharge: 22,
+    remaining: 23,
+    absSoc: 24,
+    cycles: 25,
+    cell1: 27,
+    // 10 cellules
+    temp1: 37,
+    temp2: 38,
+    mosTemp: 39,
+    warnings: 40,
+    maxCell: 41,
+    minCell: 42,
+    balance: 43,
+    bootloader: 44
+  };
+  var REGISTER_COUNT = 45;
+  var RUN_STATE = {
+    0: "Fonctionnement normal, aucune protection active",
+    128: "OVP1 : surtension cellule 1",
+    64: "OVP2 : surtension cellule 2",
+    32: "UVP1 : sous-tension cellule 1",
+    16: "UVP2 : sous-tension cellule 2",
+    1: "Protection forc\xE9e / en attente",
+    65535: "MOS d\xE9faillant : surintensit\xE9, fusible secondaire grill\xE9",
+    192: "MOS d\xE9faillant : protection dure, fusible intact",
+    48: "Protection r\xE9cup\xE9rable"
+  };
+  var WARNINGS = {
+    1: "Surchauffe MOSFET",
+    4: "Charge faible (\u2264 5 %)",
+    5: "Sous-tension cellule",
+    7: "Surtension cellule",
+    9: "Surintensit\xE9 d\xE9charge",
+    11: "Surintensit\xE9 charge",
+    12: "Temp\xE9rature de charge trop basse",
+    13: "Temp\xE9rature de charge trop haute",
+    14: "Temp\xE9rature de d\xE9charge trop basse",
+    15: "Temp\xE9rature de d\xE9charge trop haute"
+  };
+  var hex4 = (v) => v.toString(16).toUpperCase().padStart(4, "0");
+  var celsius = (v) => ((v > 32767 ? v - 65536 : v) - 2731) / 10;
+  function esnFromRegisters(regs) {
+    const bytes = [];
+    for (let i = REG.esn; i < REG.esn + 7; i++) bytes.push(regs[i] >> 8 & 255, regs[i] & 255);
+    return bytes.filter((b) => b >= 32 && b < 127).map((b) => String.fromCharCode(b)).join("");
+  }
+  function decodeState(regs) {
+    var _a, _b;
+    const warnWord = regs[REG.warnings];
+    const warnings = [];
+    for (let bit = 0; bit < 16; bit++) {
+      if (warnWord & 1 << bit) warnings.push((_a = WARNINGS[bit]) != null ? _a : `bit ${bit} (r\xE9serv\xE9)`);
+    }
+    const dateBytes = [regs[REG.date] >> 8, regs[REG.date] & 255, regs[REG.date + 1] >> 8, regs[REG.date + 1] & 255];
+    const fault = regs[REG.fault];
+    return {
+      raw: regs,
+      faultWord: fault,
+      faultLabel: (_b = RUN_STATE[fault]) != null ? _b : "\xC9tat non reconnu",
+      temperatureC: celsius(regs[REG.temp]),
+      voltageMv: regs[REG.voltage],
+      socPercent: regs[REG.soc],
+      currentMa: (regs[REG.current] > 32767 ? regs[REG.current] - 65536 : regs[REG.current]) * 10,
+      esn: esnFromRegisters(regs),
+      manufactureDate: dateBytes[1] ? `${dateBytes[3]}/${dateBytes[2]}/20${String(dateBytes[1]).padStart(2, "0")}` : "\u2014",
+      nominalMah: regs[REG.nominal],
+      fullChargeMah: regs[REG.fullCharge],
+      remainingMah: regs[REG.remaining],
+      cycles: regs[REG.cycles],
+      cellsMv: regs.slice(REG.cell1, REG.cell1 + 10),
+      maxCellMv: regs[REG.maxCell],
+      minCellMv: regs[REG.minCell],
+      warnings,
+      hardwareVersion: hex4(regs[REG.hw]),
+      softwareVersion: hex4(regs[REG.sw])
+    };
+  }
+  function buildEsnRegisters(esn, dateBytes) {
+    if (!/^[\x20-\x7e]{14}$/.test(esn)) throw new Error("L\u2019ESN doit faire exactement 14 caract\xE8res ASCII");
+    const data = [...esn].map((c) => c.charCodeAt(0));
+    data.push(...dateBytes);
+    const regs = [];
+    for (let i = 0; i < 9; i++) regs.push(data[i * 2] << 8 | data[i * 2 + 1]);
+    return regs;
+  }
+  function dateBytesFromRegisters(regs) {
+    return [regs[REG.date] >> 8, regs[REG.date] & 255, regs[REG.date + 1] >> 8, regs[REG.date + 1] & 255];
+  }
+  function dateBytesFromYmd(ymd) {
+    if (!/^\d{8}$/.test(ymd)) throw new Error("Date au format AAAAMMJJ (ex. 20220315)");
+    return [0, Number(ymd.slice(2, 4)), Number(ymd.slice(4, 6)), Number(ymd.slice(6, 8))];
+  }
+  function isWebSerialSupported() {
+    return typeof navigator !== "undefined" && "serial" in navigator;
+  }
+  var sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  var BmsLink = class {
+    constructor() {
+      __publicField(this, "port", null);
+      __publicField(this, "reader", null);
+      __publicField(this, "writer", null);
+      __publicField(this, "buf", []);
+      __publicField(this, "running", false);
+    }
+    get connected() {
+      return this.port !== null;
+    }
+    async connect() {
+      if (!isWebSerialSupported()) throw new Error("Web Serial non disponible : utilise Chrome ou Edge sur ordinateur");
+      this.port = await navigator.serial.requestPort();
+      await this.port.open({ baudRate: BMS_BAUD, dataBits: 8, stopBits: 1, parity: "none", flowControl: "none" });
+      this.writer = this.port.writable.getWriter();
+      this.reader = this.port.readable.getReader();
+      this.running = true;
+      this.pump();
+    }
+    async disconnect() {
+      var _a, _b, _c, _d;
+      this.running = false;
+      try {
+        await ((_a = this.reader) == null ? void 0 : _a.cancel());
+      } catch {
+      }
+      try {
+        (_b = this.reader) == null ? void 0 : _b.releaseLock();
+      } catch {
+      }
+      try {
+        (_c = this.writer) == null ? void 0 : _c.releaseLock();
+      } catch {
+      }
+      try {
+        await ((_d = this.port) == null ? void 0 : _d.close());
+      } catch {
+      }
+      this.port = this.reader = this.writer = null;
+    }
+    async pump() {
+      while (this.running && this.reader) {
+        try {
+          const { value, done } = await this.reader.read();
+          if (done) break;
+          if (value) for (const b of value) this.buf.push(b);
+          if (this.buf.length > 8192) this.buf.splice(0, this.buf.length - 8192);
+        } catch {
+          break;
+        }
+      }
+    }
+    flush() {
+      this.buf = [];
+    }
+    async write(bytes) {
+      if (!this.writer) throw new Error("Non connect\xE9");
+      await this.writer.write(bytes);
+    }
+    text() {
+      return String.fromCharCode(...this.buf.filter((b) => b === 10 || b === 13 || b >= 32 && b < 127));
+    }
+    /** Attend le message de démarrage « I am VanMoof … » (le BMS vient d'être réveillé). */
+    async waitBanner(timeoutMs = 15e3) {
+      const end = Date.now() + timeoutMs;
+      while (Date.now() < end) {
+        const t = this.text();
+        const m = t.match(/I am [^\r\n]*/);
+        if (m) return m[0];
+        await sleep(50);
+      }
+      return null;
+    }
+    /** Envoie une commande texte (sans fin de ligne, comme l’outil de référence) et renvoie la réponse. */
+    async sendText(command, listenMs = 2500) {
+      this.flush();
+      await this.write(new TextEncoder().encode(command));
+      await sleep(listenMs);
+      return this.text().trim();
+    }
+    async request(frame, func, dataLen, timeoutMs = 3e3) {
+      this.flush();
+      await this.write(frame);
+      const end = Date.now() + timeoutMs;
+      while (Date.now() < end) {
+        const res = findModbusResponse(this.buf, func, dataLen);
+        if (res) {
+          if (res.error !== void 0) throw new Error(`Erreur Modbus ${res.error}`);
+          return res.data;
+        }
+        await sleep(20);
+      }
+      throw new Error("Pas de r\xE9ponse du BMS (est-il r\xE9veill\xE9 ? refais le pont TEST)");
+    }
+    async readRegisters(start = 0, qty = REGISTER_COUNT) {
+      const data = await this.request(buildReadFrame(start, qty), 3, qty * 2);
+      const regs = [];
+      for (let i = 0; i < qty; i++) regs.push(data[i * 2] << 8 | data[i * 2 + 1]);
+      return regs;
+    }
+    async writeRegisters(start, regs) {
+      await this.request(buildWriteMultipleFrame(start, regs), 16, 0);
+    }
+    /** Lecture avec nouvelles tentatives (le BMS se rendort vite). */
+    async readState(attempts = 5) {
+      let lastErr;
+      for (let i = 0; i < attempts; i++) {
+        try {
+          return decodeState(await this.readRegisters());
+        } catch (e) {
+          lastErr = e;
+          await sleep(500);
+        }
+      }
+      throw lastErr;
+    }
+    /** Vide le journal (commande texte « Log Clear », réponse « OK », ~3 s de traitement). */
+    async clearLog() {
+      const reply = await this.sendText("Log Clear", 2500);
+      await sleep(3e3);
+      return reply;
+    }
+    /** Efface les Power Failure (« PF=0 »). À ne faire que si les cellules sont saines. */
+    async clearPowerFailure() {
+      return this.sendText("PF=0", 2500);
+    }
+    /**
+     * Écrit l'ESN (14 caractères) dans les registres 0x0C à 0x14, en gardant la
+     * date de fabrication déjà présente sauf si une date est fournie.
+     * Relit ensuite et renvoie l'ESN lu.
+     */
+    async writeEsn(esn, ymd) {
+      const before = await this.readRegisters();
+      const date = ymd ? dateBytesFromYmd(ymd) : dateBytesFromRegisters(before);
+      const regs = buildEsnRegisters(esn, date);
+      await this.writeRegisters(REG.esn, regs);
+      await sleep(500);
+      const after = await this.readRegisters();
+      return esnFromRegisters(after);
+    }
+  };
+  return __toCommonJS(bmsSerial_exports);
+})();
+
+</script>
+<script>
+(function () {
+  var B = window.BMS;
+  var $ = function (id) { return document.getElementById(id); };
+  var link = null, busy = false, state = null, lines = [];
+
+  function say(msg) {
+    lines.unshift(new Date().toLocaleTimeString('fr-FR') + '  ' + msg);
+    lines = lines.slice(0, 60);
+    $('log').textContent = lines.join('\n');
+  }
+  function show(id, on) { $(id).classList.toggle('hidden', !on); }
+  function setBusy(b) {
+    busy = b;
+    ['btnConnect','btnRead','btnDisconnect','btnBackup','btnClearLog','btnWriteEsn'].forEach(function (id) { $(id).disabled = b; });
+    $('btnPf').disabled = b || !$('pfSafe').checked;
+  }
+  function row(k, v, cls) {
+    var d = document.createElement('div'); d.className = 'row';
+    var a = document.createElement('span'); a.className = 'k'; a.textContent = k;
+    var b = document.createElement('span'); b.className = 'v' + (cls ? ' ' + cls : ''); b.textContent = v;
+    d.appendChild(a); d.appendChild(b); return d;
+  }
+  function render(s) {
+    state = s;
+    var r = $('stateRows'); r.innerHTML = '';
+    r.appendChild(row('ESN', s.esn || '—', 'mono accent'));
+    r.appendChild(row('Date de fabrication', s.manufactureDate));
+    r.appendChild(row('Cycles', String(s.cycles), 'accent'));
+    r.appendChild(row('Tension', (s.voltageMv / 1000).toFixed(3) + ' V'));
+    r.appendChild(row('Charge (SOC)', s.socPercent + ' %'));
+    r.appendChild(row('Courant', s.currentMa + ' mA'));
+    r.appendChild(row('Température', s.temperatureC.toFixed(1) + ' °C'));
+    r.appendChild(row('Capacité nominale / pleine / restante', s.nominalMah + ' / ' + s.fullChargeMah + ' / ' + s.remainingMah + ' mAh'));
+    r.appendChild(row('Firmware (matériel / logiciel)', s.hardwareVersion + ' / ' + s.softwareVersion, 'mono'));
+    r.appendChild(row('Protection', '0x' + s.faultWord.toString(16).toUpperCase().padStart(4, '0') + ' — ' + s.faultLabel));
+    r.appendChild(row('Alertes', s.warnings.length ? s.warnings.join(', ') : 'aucune'));
+    var c = $('cells'); c.innerHTML = '';
+    s.cellsMv.forEach(function (mv, i) {
+      var d = document.createElement('div'); d.className = 'cell';
+      d.innerHTML = '<span class="n">#' + (i + 1) + '</span><span class="v">' + (mv / 1000).toFixed(3) + ' V</span>';
+      c.appendChild(d);
+    });
+    var cr = $('cellRows'); cr.innerHTML = '';
+    cr.appendChild(row('Max / Min / Écart', s.maxCellMv + ' / ' + s.minCellMv + ' / ' + (s.maxCellMv - s.minCellMv) + ' mV'));
+    show('stateCards', true);
+  }
+  async function run(label, fn) {
+    if (!link || busy) return;
+    setBusy(true);
+    try { await fn(); } catch (e) { say('❌ ' + label + ' : ' + (e && e.message ? e.message : e)); }
+    finally { setBusy(false); }
+  }
+
+  if (!B.isWebSerialSupported()) { show('unsupported', true); $('btnConnect').disabled = true; }
+
+  $('btnConnect').onclick = async function () {
+    setBusy(true);
+    try {
+      var l = new B.BmsLink(); await l.connect(); link = l;
+      show('btnConnect', false); show('btnRead', true); show('btnDisconnect', true); show('tools', true);
+      say('Port série ouvert (9600 bauds). Retire puis remets le pont TEST pour réveiller le BMS.');
+    } catch (e) { say('❌ Connexion : ' + (e && e.message ? e.message : e)); }
+    finally { setBusy(false); }
+  };
+  $('btnDisconnect').onclick = async function () {
+    if (link) await link.disconnect();
+    link = null; state = null;
+    show('btnConnect', true); show('btnRead', false); show('btnDisconnect', false); show('tools', false); show('stateCards', false);
+    say('Déconnecté.');
+  };
+  $('btnRead').onclick = function () {
+    run('Lecture', async function () {
+      say('Lecture… (BMS réveillé ?)');
+      var s = await link.readState(); render(s);
+      say('✅ Lu : ESN ' + (s.esn || '—') + ', ' + s.cycles + ' cycles, ' + s.voltageMv + ' mV');
+    });
+  };
+  $('btnBackup').onclick = function () {
+    if (!state) return;
+    var blob = new Blob([JSON.stringify({ date: new Date().toISOString(), esn: state.esn, registers: state.raw }, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+    a.download = 'bms-' + (state.esn || 'sans-esn') + '-' + Date.now() + '.json'; a.click(); URL.revokeObjectURL(a.href);
+    say('Sauvegarde des registres téléchargée.');
+  };
+  $('btnClearLog').onclick = function () {
+    if (!confirm('Vider le journal du BMS ? Le compteur de cycles repart de 0. Sauvegarde faite ?')) return;
+    run('Log Clear', async function () {
+      say('Envoi de « Log Clear »… (la batterie met ~3 s)');
+      var reply = await link.clearLog();
+      say('Réponse : ' + (reply || '(aucune, normal en Shipping Mode)'));
+      var s = await link.readState(); render(s);
+      say(s.cycles === 0 ? '✅ Cycles : 0' : 'Cycles affichés : ' + s.cycles);
+    });
+  };
+  $('esnDate').oninput = function () { this.value = this.value.replace(/\D/g, ''); };
+  $('esn').oninput = function () { this.value = this.value.toUpperCase(); };
+  $('btnWriteEsn').onclick = function () {
+    var esn = $('esn').value.trim().toUpperCase(), date = $('esnDate').value.trim();
+    if (!/^[A-Z0-9]{14}$/.test(esn)) { say('❌ L’ESN doit faire exactement 14 caractères (lettres/chiffres).'); return; }
+    if (date && !/^\d{8}$/.test(date)) { say('❌ Date au format AAAAMMJJ (ex. 20220415), ou laisse vide.'); return; }
+    if (!confirm('Écrire l’ESN ' + esn + ' ?\nSauvegarde de l’état faite ?')) return;
+    run('Écriture ESN', async function () {
+      say('Écriture de l’ESN ' + esn + '…');
+      var read = await link.writeEsn(esn, date || undefined);
+      say(read === esn ? '✅ ESN relu : ' + read : '⚠️ ESN relu : ' + read + ' (attendu ' + esn + ')');
+      render(await link.readState());
+    });
+  };
+  $('pfSafe').onchange = function () { $('btnPf').disabled = busy || !this.checked; };
+  $('btnPf').onclick = function () {
+    if (!$('pfSafe').checked) return;
+    if (!confirm('Effacer le flag Power Failure ? Seulement si les cellules sont saines.')) return;
+    run('PF=0', async function () {
+      say('Envoi de « PF=0 »…');
+      var reply = await link.clearPowerFailure();
+      say('Réponse : ' + (reply || '(aucune)'));
+      say('Si le flag persiste : vide le journal puis réessaie (parfois plusieurs essais).');
+    });
+  };
+})();
+</script>
+</body>
+</html>
