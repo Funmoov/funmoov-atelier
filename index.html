@@ -1297,6 +1297,34 @@
     <div class="hint" id="bmsHint">Branche le câble UART sur la batterie (RX↔TX croisés, TEST à la masse) puis sur le PC. Fonctionne sur Chrome/Edge ordinateur uniquement. L'écart entre cellules est l'indicateur clé : &lt; 50 mV = sain, &gt; 100 mV = cellule fatiguée.</div>
   </div>
 
+  <div class="card" id="bmsFix">
+    <h2><span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 6.5 a4 4 0 0 0 -5 5 L3.5 17.5 a1.8 1.8 0 0 0 2.5 2.5 l6 -6 a4 4 0 0 0 5 -5 l-2.6 2.6 -2.4 -.6 -.6 -2.4 Z"/></svg></span> Corrections BMS <span class="exp-tag">À UTILISER AVEC PRÉCAUTION</span></h2>
+    <div class="hint" style="margin:0 0 12px">Connecte la batterie et clique d'abord « Lire les cellules » pour vérifier l'état. Retire puis remets le pont TEST juste avant chaque action : le BMS se rendort vite. Sauvegarde l'état avant de modifier.</div>
+
+    <div class="kv" style="border:none;padding-bottom:0"><span class="k">Remise à zéro des cycles</span></div>
+    <div class="hint" style="margin-top:2px">Vide le journal du BMS (commande « Log Clear »). À faire après un changement de cellules.</div>
+    <div class="btns" style="margin-top:8px">
+      <button class="danger" id="btnBmsLogClear" disabled>Vider le journal</button>
+    </div>
+
+    <div class="kv" style="margin-top:14px;border:none;padding-bottom:0"><span class="k">Numéro de série (ESN)</span></div>
+    <div class="row" style="margin-top:6px">
+      <div class="field"><label>ESN (14 caractères)</label><input class="mono" id="bmsEsnIn" maxlength="14" placeholder="D3A0220CH001M2" spellcheck="false" autocomplete="off"></div>
+      <div class="field" style="flex:0 0 170px"><label>Date AAAAMMJJ (option)</label><input class="mono" id="bmsEsnDate" maxlength="8" placeholder="20220415" spellcheck="false" autocomplete="off"></div>
+    </div>
+    <div class="hint" style="margin-top:6px">Si la date reste vide, la date de fabrication actuelle est conservée. L'ESN est relu après l'écriture.</div>
+    <div class="btns" style="margin-top:8px">
+      <button class="danger" id="btnBmsEsnWrite" disabled>Écrire l'ESN</button>
+    </div>
+
+    <div class="kv" style="margin-top:14px;border:none;padding-bottom:0"><span class="k">Erreur « Power Failure »</span></div>
+    <div class="hint" style="margin-top:2px">Efface le flag d'erreur PF. Ne le fais jamais sans avoir vérifié que les cellules sont saines.</div>
+    <label class="chk" style="margin-top:8px"><input type="checkbox" id="bmsPfSafe"> J'ai vérifié les cellules (aucune ne dérive, aucune n'est gonflée)</label>
+    <div class="btns" style="margin-top:8px">
+      <button class="danger" id="btnBmsPf" disabled>Effacer le flag PF</button>
+    </div>
+  </div>
+
   </div>
   <div class="page" id="page-code" hidden>
   <!-- ALARME ANTIVOL -->
@@ -1849,13 +1877,13 @@ $("btnDelete").onclick=()=>{
   log("Vélo supprimé.","warn");
 };
 // Confirmation intégrée (fiable même en PWA, contrairement à confirm() natif)
-function askConfirm(msg, onYes){
+function askConfirm(msg, onYes, yesLabel){
   const ov=document.createElement("div"); ov.className="confirm-ov";
   const box=document.createElement("div"); box.className="confirm-box";
   const m=document.createElement("div"); m.className="confirm-msg"; m.textContent=msg;
   const bl=document.createElement("div"); bl.className="confirm-btns";
   const no=document.createElement("button"); no.textContent="Annuler";
-  const yes=document.createElement("button"); yes.className="danger"; yes.textContent="Supprimer";
+  const yes=document.createElement("button"); yes.className="danger"; yes.textContent=yesLabel||"Supprimer";
   bl.appendChild(no); bl.appendChild(yes); box.appendChild(m); box.appendChild(bl); ov.appendChild(box);
   document.body.appendChild(ov);
   const close=()=>{ try{ov.remove();}catch(_){ov.parentNode&&ov.parentNode.removeChild(ov);} };
@@ -2249,12 +2277,12 @@ async function bmsConnect(){
     bmsPort=await navigator.serial.requestPort();
     await bmsPort.open({baudRate:9600,dataBits:8,parity:"none",stopBits:1});
     log("Câble UART connecté (9600 8N1).","ok");
-    $("btnBmsRead").disabled=false; $("btnBmsDisconnect").disabled=false; $("btnBmsConnect").disabled=true;
+    $("btnBmsRead").disabled=false; $("btnBmsDisconnect").disabled=false; $("btnBmsConnect").disabled=true; setFixEnabled(true);
   }catch(e){ log("Connexion UART: "+e.message,"err"); bmsPort=null; }
 }
 async function bmsDisconnect(){
   try{ if(bmsPort){ await bmsPort.close(); } }catch(_){}
-  bmsPort=null; $("btnBmsRead").disabled=true; $("btnBmsDisconnect").disabled=true; $("btnBmsConnect").disabled=false;
+  bmsPort=null; $("btnBmsRead").disabled=true; $("btnBmsDisconnect").disabled=true; $("btnBmsConnect").disabled=false; setFixEnabled(false);
   log("Câble UART déconnecté.","warn");
 }
 async function bmsReadCells(){
@@ -2309,6 +2337,109 @@ $("btnBmsConnect").onclick=bmsConnect;
 $("btnBmsDisconnect").onclick=bmsDisconnect;
 $("btnBmsRead").onclick=bmsReadCells;
 
+// ---------- Corrections BMS (journal, ESN, Power Failure) ----------
+function setFixEnabled(on){
+  $("btnBmsLogClear").disabled=!on; $("btnBmsEsnWrite").disabled=!on;
+  $("btnBmsPf").disabled=!(on && $("bmsPfSafe").checked);
+}
+$("bmsPfSafe").onchange=()=>{ $("btnBmsPf").disabled=!(bmsPort && $("bmsPfSafe").checked); };
+$("bmsEsnIn").oninput=function(){ this.value=this.value.toUpperCase().replace(/[^A-Z0-9]/g,""); };
+$("bmsEsnDate").oninput=function(){ this.value=this.value.replace(/\D/g,""); };
+// Écrit des octets puis écoute pendant waitMs ; renvoie les octets reçus (le BMS parle en texte sur la même ligne).
+async function bmsIO(bytes, waitMs){
+  if(bytes && bytes.length){ const w=bmsPort.writable.getWriter(); await w.write(bytes); w.releaseLock(); }
+  const buf=[]; const reader=bmsPort.readable.getReader();
+  const timer=setTimeout(()=>reader.cancel(),waitMs);
+  try{ while(true){ const {value,done}=await reader.read(); if(done) break; if(value) for(const b of value) buf.push(b); } }
+  finally{ clearTimeout(timer); try{reader.releaseLock();}catch(_){} }
+  return buf;
+}
+const bytesToText=b=>b.filter(x=>x===10||x===13||(x>=32&&x<127)).map(x=>String.fromCharCode(x)).join("").trim();
+// Commande texte (sans fin de ligne, comme l'outil de référence Knight1/vanmoof-bms)
+async function bmsText(cmd, waitMs){ return bytesToText(await bmsIO(new TextEncoder().encode(cmd), waitMs||2500)); }
+// Écriture Modbus de plusieurs registres (fonction 0x10) ; attend l'accusé de réception du BMS
+async function bmsModbusWrite(start, regs){
+  const req=[BMS_SLAVE,0x10,(start>>8)&0xff,start&0xff,(regs.length>>8)&0xff,regs.length&0xff,regs.length*2];
+  regs.forEach(r=>req.push((r>>8)&0xff,r&0xff));
+  const c=crc16(req); req.push(c&0xff,(c>>8)&0xff);
+  const w=bmsPort.writable.getWriter(); await w.write(new Uint8Array(req)); w.releaseLock();
+  const buf=[]; const reader=bmsPort.readable.getReader();
+  const timer=setTimeout(()=>reader.cancel(),1500);
+  let ok=false;
+  try{
+    while(!ok){
+      const {value,done}=await reader.read(); if(done) break; if(value) for(const b of value) buf.push(b);
+      for(let i=0;i+8<=buf.length;i++){
+        if(buf[i]!==BMS_SLAVE||buf[i+1]!==0x10) continue;
+        const f=buf.slice(i,i+6), cc=crc16(f);
+        if(buf[i+6]===(cc&0xff)&&buf[i+7]===((cc>>8)&0xff)){ ok=true; break; }
+      }
+    }
+  } finally { clearTimeout(timer); try{reader.releaseLock();}catch(_){} }
+  if(!ok) throw new Error("pas d'accusé de réception du BMS (refais le pont TEST)");
+}
+async function modbusReadRetry(start,count,tries){
+  let lastErr;
+  for(let a=1;a<=(tries||4);a++){
+    try{ return await modbusRead(start,count); }
+    catch(e){ lastErr=e; await sleep(400); }
+  }
+  throw lastErr;
+}
+let fixBusy=false;
+async function bmsFix(label, fn){
+  if(!bmsPort){ log("Connecte d'abord le câble UART.","warn"); return; }
+  if(fixBusy) return;
+  fixBusy=true; ["btnBmsLogClear","btnBmsEsnWrite","btnBmsPf"].forEach(i=>$(i).disabled=true);
+  try{ await fn(); }
+  catch(e){ log(label+" : "+e.message,"err"); }
+  finally{ fixBusy=false; setFixEnabled(!!bmsPort); }
+}
+$("btnBmsLogClear").onclick=()=>{
+  if(!bmsPort){ log("Connecte d'abord le câble UART.","warn"); return; }
+  askConfirm("Vider le journal du BMS ? Le compteur de cycles repart de 0. L'état a-t-il été sauvegardé ?",()=>bmsFix("Log Clear",async()=>{
+    log("Envoi de « Log Clear »… (la batterie met environ 3 s)","info");
+    const reply=await bmsText("Log Clear",2500);
+    log("Réponse du BMS : "+(reply||"(aucune — normal en Shipping Mode)"),"info");
+    await sleep(3000); await bmsIO(null,400);
+    await bmsReadCells();
+    const cyc=$("bCyc").textContent;
+    log(cyc.trim()==="0"?"Cycles remis à 0 ✓":"Cycles affichés : "+cyc,cyc.trim()==="0"?"ok":"warn");
+  }),"Vider");
+};
+$("btnBmsEsnWrite").onclick=()=>{
+  if(!bmsPort){ log("Connecte d'abord le câble UART.","warn"); return; }
+  const esn=$("bmsEsnIn").value.trim().toUpperCase(), d=$("bmsEsnDate").value.trim();
+  if(!/^[A-Z0-9]{14}$/.test(esn)){ log("L'ESN doit faire exactement 14 caractères (lettres et chiffres).","warn"); return; }
+  if(d && !/^\d{8}$/.test(d)){ log("Date au format AAAAMMJJ (ex. 20220415), ou laisse vide.","warn"); return; }
+  askConfirm("Écrire l'ESN "+esn+" ? L'état a-t-il été sauvegardé ?",()=>bmsFix("Écriture ESN",async()=>{
+    const cur=await modbusReadRetry(0x0C,9,4);           // 0x0C..0x14 : ESN (7 registres) + date (2)
+    const dateBytes=d?[0,+d.slice(2,4),+d.slice(4,6),+d.slice(6,8)]:[cur[7]>>8,cur[7]&255,cur[8]>>8,cur[8]&255];
+    const data=[]; for(const ch of esn) data.push(ch.charCodeAt(0)); data.push(...dateBytes);
+    const regs=[]; for(let i=0;i<9;i++) regs.push((data[i*2]<<8)|data[i*2+1]);
+    log("Écriture de l'ESN "+esn+"…","info");
+    let ok=false,lastErr;
+    for(let a=1;a<=4&&!ok;a++){ try{ await bmsModbusWrite(0x0C,regs); ok=true; }catch(e){ lastErr=e; await sleep(400); } }
+    if(!ok) throw lastErr;
+    await sleep(500); await bmsIO(null,300);
+    const back=await modbusReadRetry(0x0C,9,4);
+    let rd=""; for(let i=0;i<7;i++) rd+=String.fromCharCode((back[i]>>8)&0xff,back[i]&0xff);
+    rd=rd.replace(/[^\x20-\x7e]+/g,"");
+    log(rd===esn?"ESN relu : "+rd+" ✓":"ESN relu : "+rd+" (attendu "+esn+")",rd===esn?"ok":"warn");
+    await bmsReadCells();
+  }),"Écrire");
+};
+$("btnBmsPf").onclick=()=>{
+  if(!bmsPort||!$("bmsPfSafe").checked) return;
+  askConfirm("Effacer le flag Power Failure ? Seulement si les cellules sont saines.",()=>bmsFix("PF=0",async()=>{
+    log("Envoi de « PF=0 »…","info");
+    const reply=await bmsText("PF=0",2500);
+    log("Réponse du BMS : "+(reply||"(aucune)")+" — si le flag persiste, vide le journal puis réessaie.","info");
+    await sleep(1500); await bmsIO(null,400);
+    await bmsReadCells();
+  }),"Effacer");
+};
+
 // ---------- Boot ----------
 (function boot(){
   // Garage : démarre vide — chacun gère ses propres vélos sur son appareil
@@ -2322,7 +2453,7 @@ $("btnBmsRead").onclick=bmsReadCells;
     $("btnConnect").disabled=true;
     log("Web Bluetooth non disponible dans ce contexte.","err");
   } else {
-    log("Funmoov v91 prêt. Allume ton vélo et clique « Connecter ».","ok");
+    log("Funmoov v92 prêt. Allume ton vélo et clique « Connecter ».","ok");
   }
   if(!navigator.serial){
     $("btnBmsConnect").disabled=true;
