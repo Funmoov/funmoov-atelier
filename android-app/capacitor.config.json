@@ -1,1 +1,8 @@
-
+{
+  "appId": "fr.funmoovparis.atelier",
+  "appName": "Funmoov",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  }
+}
