@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Funmoov — Diagnostic VanMoof</title>
-<meta name="theme-color" content="#1a2a3a">
+<meta name="theme-color" content="#0c1824">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192_3.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -822,8 +822,8 @@
 </script>
 <style>
   :root{
-    --bg:#0a0a0c; --bg2:#0f0f12; --card:#141418; --card2:#1c1c22;
-    --tile:#111115; --line:#26262d; --txt:#ececee; --mut:#86868f; --dim:#54545d;
+    --bg:#0c1824; --bg2:#102334; --card:#152a3e; --card2:#1e3a52;
+    --tile:#112233; --line:#294056; --txt:#e9eff5; --mut:#8ca0b4; --dim:#5c768f;
     --amber:#edb64b; --amber2:#c9933a; --amberdim:#7a5f26;
     --warn:#edb64b; --err:#ff5f6a; --ok:#54d98a;
     --radius:18px;
@@ -959,7 +959,7 @@
   .console .m.info{color:#9ba3ab}.console .m.ok{color:var(--ok)}.console .m.err{color:var(--err)}
   .console .m.warn{color:var(--warn)}.console .m.tx{color:#6fb6ff}.console .m.rx{color:#d6a94a}
   .divider{height:1px;background:var(--line);margin:15px 0}
-  .hero{display:flex;flex-direction:column;gap:13px;background:linear-gradient(180deg,#16160f,var(--card));
+  .hero{display:flex;flex-direction:column;gap:13px;background:linear-gradient(180deg,#0f2436,var(--card));
     border:1px solid var(--amberdim);border-radius:var(--radius);padding:17px 20px;margin-bottom:13px}
   .hero-top{display:flex;align-items:center;gap:16px}
   .hero-actions{display:flex;gap:9px;flex-wrap:wrap;border-top:1px solid var(--amberdim);padding-top:12px}
@@ -1011,109 +1011,6 @@
   ol.tuto code,.hint code{background:#00000045;color:var(--amber);padding:1px 6px;border-radius:4px;font-family:ui-monospace,monospace;font-size:12px}
   ol.tuto a,.hint a{color:var(--amber)}
 </style>
-<style id="site-theme">
-/* ===== Thème « funmoovparis.fr » : fond clair, bleu marine #1a2a3a, Space Grotesk + DM Sans ===== */
-:root{
-  --bg:#fafafa; --bg2:#ffffff; --card:#ffffff; --card2:#f3f6f9;
-  --tile:#fafafa; --line:#e8edf2; --txt:#1a2a3a; --mut:#5a6a7a; --dim:#8a9aaa;
-  --amber:#1a2a3a; --amber2:#2c3e50; --amberdim:#cfd8e1;
-  --warn:#c77d00; --err:#d64550; --ok:#1f9d63;
-  --radius:14px;
-}
-body{font-family:'DM Sans',-apple-system,BlinkMacSystemFont,system-ui,sans-serif;background:var(--bg);color:var(--txt)}
-.mtx,.brand,.card h2,.tile .v,.pval,.gname,.gbadge,.hero-name,.hero-bat,.geardisp,.cellrow .cn,.seg-row .rn,.segbtn,.status,.exp-tag,.ride-chip span:last-child{font-family:'Space Grotesk','DM Sans',sans-serif}
-/* en-tête */
-.wrap{max-width:820px}
-header{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:12px 16px;margin:6px 0 16px}
-.mark{box-shadow:none;border-radius:10px}
-.brand{font-weight:700;font-size:20px;letter-spacing:-.01em;color:var(--txt)}
-.brand span{color:var(--txt)}
-.brand .beta{color:var(--dim)}
-.sub{letter-spacing:.14em;color:var(--dim)}
-.status{font-size:11px;color:var(--txt);background:var(--bg);border:1px solid var(--line);letter-spacing:.06em;font-weight:500}
-.shareBtn{background:#fff;color:var(--txt)}
-.shareBtn:hover{background:var(--card2);border-color:var(--txt)}
-.banner{background:#fdecee;border-color:#f3c0c5;color:#9a2a33}
-/* navigation en pastilles, comme le menu du site */
-.nav{gap:8px}
-.navbtn{background:#fff;color:var(--txt);border:1px solid var(--line);border-radius:50px;padding:9px 18px;font-size:12px;font-weight:500;text-transform:uppercase;letter-spacing:1.1px}
-.navbtn:hover{color:var(--txt);border-color:var(--txt)}
-.navbtn.active{background:var(--txt);color:#fff;border-color:var(--txt)}
-/* cartes */
-.card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);box-shadow:0 4px 18px rgba(0,0,0,.04);padding:22px}
-.card h2{font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:2px;color:var(--dim)}
-.card h2 .ic{color:var(--txt)}
-.tile{background:var(--tile);border-radius:14px}
-.tile .v{font-weight:700;color:var(--txt)}
-.tile .v.na{color:var(--dim)}
-.gcard{background:var(--tile);border-radius:14px}
-.gcard:hover{border-color:var(--txt)}
-.gname{color:var(--txt);font-weight:700}
-.gbadge{background:var(--bg);color:var(--txt);border-color:var(--line)}
-/* boutons : pastilles rondes */
-button{background:#fff;border:1.5px solid var(--line);color:var(--txt);border-radius:50px;padding:11px 22px;font-size:13px;font-weight:600;letter-spacing:.2px;transition:all .25s}
-button:hover:not(:disabled){border-color:var(--txt);background:var(--card2)}
-button:not(.primary):hover:not(:disabled){color:var(--txt)}
-button.active{background:var(--txt);color:#fff;border-color:var(--txt)}
-button.primary,.hero-unlock{background:var(--txt);color:#fff;border:1.5px solid var(--txt);font-weight:600;box-shadow:none;border-radius:50px}
-button.primary:hover:not(:disabled),.hero-unlock:hover:not(:disabled){background:var(--amber2);filter:none}
-.hero-unlock:disabled{background:var(--card2);color:var(--dim);border-color:var(--line)}
-button.danger{color:var(--err);border-color:#f0c9cd}
-button.danger:hover:not(:disabled){border-color:var(--err);background:#fdecee}
-button.rec-on{background:var(--txt)!important;color:#fff!important;border-color:var(--txt)!important}
-.filebtn{background:#fff;border-radius:50px;border:1.5px solid var(--line)}
-.filebtn:hover{border-color:var(--txt);background:var(--card2)}
-.shoplink{border-radius:50px;border-color:var(--line);color:var(--txt)}
-.shoplink:hover{background:var(--card2)}
-.seg{background:var(--card2);border-radius:50px}
-.segbtn{border-radius:50px;color:var(--txt)}
-.segbtn:hover:not(:disabled){color:var(--txt)}
-.segbtn.active{background:var(--txt);color:#fff}
-.gearpips .pip{background:#fff}
-.gearpips .pip.on{background:var(--txt);color:#fff;border-color:var(--txt);box-shadow:none}
-.geardisp{color:var(--txt)}
-.pval{color:var(--txt)}
-/* champs */
-input,select,textarea{background:var(--bg);border:1.5px solid #e0e4e8;border-radius:10px;color:var(--txt)}
-input:focus,select:focus,textarea:focus{border-color:var(--txt);box-shadow:0 0 0 3px rgba(26,42,58,.08)}
-label{letter-spacing:.1em}
-.chk input,input[type=range]{accent-color:var(--txt)}
-.dropzone.dragover{box-shadow:0 0 0 2px var(--txt)}
-.dropzone.dragover::after{background:rgba(26,42,58,.08);color:var(--txt)}
-/* barres et cellules */
-.bar i{background:var(--txt);box-shadow:none}
-.cellrow .cbar i{background:var(--txt)}
-.cellrow.low .cbar i{background:var(--err)}
-.dot.on{box-shadow:0 0 8px rgba(31,157,99,.5)}
-.dot.auth{background:var(--txt);box-shadow:none}
-/* carte vélo en haut : bandeau bleu marine comme le bandeau du site */
-.hero{background:#1a2a3a;border:none;border-radius:var(--radius);
-  --amber:#ffffff; --txt:#ffffff; --mut:#b4c0cc; --dim:#8a9aaa; --card2:rgba(255,255,255,.1); --line:rgba(255,255,255,.2); --amberdim:rgba(255,255,255,.25); --tile:rgba(255,255,255,.06)}
-.hero .hero-label{color:#8a9aaa}
-.hero-actions{border-top-color:rgba(255,255,255,.18)}
-.hero button{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.28);color:#fff}
-.hero button:hover:not(:disabled){background:rgba(255,255,255,.18);border-color:#fff}
-.hero button.primary,.hero-unlock{background:#fff;color:#1a2a3a;border-color:#fff}
-.hero button.primary:hover:not(:disabled),.hero-unlock:hover:not(:disabled){background:#e8edf2}
-.hero-unlock:disabled{background:rgba(255,255,255,.1);color:#8a9aaa;border-color:rgba(255,255,255,.2)}
-.hero-moof img{filter:brightness(0) invert(1)}
-/* journal : console foncée bleu marine */
-.console{background:#13202c;border-color:#13202c;color:#d7dee6}
-.console .t{color:#6f8194}
-.console .m.info{color:#b4c0cc}.console .m.warn{color:#f0b34a}.console .m.ok{color:#5fd49a}.console .m.err{color:#ff7b86}
-::-webkit-scrollbar-thumb{background:#cfd8e1}
-/* codes et liens */
-ol.tuto code,.hint code{background:var(--card2);color:var(--txt)}
-ol.tuto a,.hint a{color:#2c5f8a}
-.exp-tag{background:var(--card2);color:var(--mut);font-weight:600;letter-spacing:.08em;font-size:9px}
-.confirm-box{box-shadow:0 18px 50px -12px rgba(26,42,58,.35);border-radius:16px}
-.confirm-ov{background:rgba(26,42,58,.45)}
-/* mode roulage plein écran : reste sombre */
-.ridemode{--card:#16222e;--card2:#1e2d3b;--line:#2c3e50;--txt:#eef2f6;--mut:#8a9aaa;--dim:#6f8194;--amber:#eef2f6}
-.ridemode button{background:#1e2d3b;color:#eef2f6;border-color:#2c3e50}
-/* pied de page */
-.foot{color:var(--dim)}
-</style>
 </head>
 <body>
 <div class="wrap">
@@ -1126,6 +1023,7 @@ ol.tuto a,.hint a{color:#2c5f8a}
       </div>
     </div>
     <div class="status"><span class="dot" id="dot"></span><span id="statusTxt">Déconnecté</span></div>
+    <button class="shareBtn" id="btnLang" title="Langue / Language">EN</button>
     <button class="shareBtn" id="btnShare" title="Partager l'app"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.6" y1="13.5" x2="15.4" y2="17.5"/><line x1="15.4" y1="6.5" x2="8.6" y2="10.5"/></svg></button>
   </header>
 
@@ -1146,7 +1044,93 @@ ol.tuto a,.hint a{color:#2c5f8a}
       <button class="primary" id="btnHeroConnect"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 7 L7 5 a3.5 3.5 0 0 0 -5 5 l2 2"/><path d="M15 17 l2 2 a3.5 3.5 0 0 0 5 -5 l-2 -2"/><line x1="8.5" y1="15.5" x2="15.5" y2="8.5"/></svg> Connecter</button>
       <button id="btnHeroAuth" disabled><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="11" width="15" height="9.5" rx="2"/><path d="M8 11 V7 a4 4 0 0 1 7.7 -1.5"/><circle cx="12" cy="15.5" r="1.3" fill="currentColor" stroke="none"/></svg> Authentifier</button>
       <button id="btnHeroRide" disabled><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="17" r="3.2"/><circle cx="18" cy="17" r="3.2"/><path d="M6 17 L10 9 h4 l3 5"/><path d="M10 9 h5"/></svg> Mode roulage</button>
+      <button id="btnHeroSetup"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 L20 3"/><path d="M16 7 l3 3"/><path d="M13.5 9.5 l2.5 2.5"/></svg> Ajouter vélos</button>
     </div>
+  </div>
+
+  <!-- VÉLOS & CLÉS (panneau déplié depuis le hero) -->
+  <div id="heroSetup" hidden>
+  <!-- CLÉS -->
+  <div class="card">
+    <h2><span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="16.5" r="3.3"/><circle cx="18" cy="16.5" r="3.3"/><path d="M6 16.5 L10.5 8 H15.5 M9.5 8 H13 M13 8 L18 16.5"/><circle cx="12" cy="6.5" r="1"/></svg></span> Ajouter / modifier un vélo</h2>
+    <div class="row">
+      <div class="field" style="flex:0 0 220px">
+        <label>Vélo enregistré</label>
+        <select id="bikeSel"></select>
+      </div>
+      <div class="field">
+        <label>Nom du vélo</label>
+        <input id="bikeName" placeholder="ex. Vélo de Marie" spellcheck="false">
+      </div>
+    </div>
+    <div class="row" style="margin-top:12px">
+      <div class="field">
+        <label>Clé de chiffrement (UKEY, 32 hex)</label>
+        <input class="mono" id="key" maxlength="32" spellcheck="false">
+      </div>
+      <div class="field" style="flex:0 0 110px">
+        <label>user_key_id</label>
+        <input id="ukid" type="number" min="0" max="255" value="1">
+      </div>
+    </div>
+    <div class="btns" style="margin-top:14px;align-items:center">
+      <button id="btnSave"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3 h11 l3 3 v15 H5 Z"/><rect x="8" y="3" width="8" height="5"/><rect x="8.5" y="13" width="7" height="5"/></svg> Enregistrer</button>
+      <button class="danger" id="btnDelete"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 20 7"/><path d="M6 7 l1 13 a1.5 1.5 0 0 0 1.5 1.4 h7 a1.5 1.5 0 0 0 1.5 -1.4 l1 -13"/><path d="M9.5 7 V4.5 h5 V7"/></svg> Supprimer</button>
+      <label class="chk" style="margin-left:auto"><input type="checkbox" id="acceptAll" checked> Tous les appareils</label>
+    </div>
+    <div class="hint">Tes vélos sont enregistrés uniquement sur cet appareil, clés comprises. Pratique pour gérer plusieurs vélos clients.</div>
+    <div class="divider"></div>
+    <div class="btns">
+      <button class="primary" id="btnConnect">🔗 Connecter le vélo</button>
+      <button id="btnAuth" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="11" width="15" height="9.5" rx="2"/><path d="M8 11 V7 a4 4 0 0 1 7.7 -1.5"/><circle cx="12" cy="15.5" r="1.3" fill="currentColor" stroke="none"/></svg> Authentifier</button>
+      <button class="danger" id="btnDisconnect" disabled>Déconnecter</button>
+    </div>
+  </div>
+
+  <!-- EXTRACTION DIRECTE -->
+  <div class="card">
+    <h2><span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 18 a4 4 0 0 1 -0.5 -8 A5.5 5.5 0 0 1 16.5 8.5 a3.8 3.8 0 0 1 1 7.5"/><path d="M12 12 v6"/><polyline points="9.5 15.5 12 18 14.5 15.5"/></svg></span> Récupérer mes clés automatiquement</h2>
+    <div class="hint">Saisis ton compte VanMoof : l'app récupère tes vélos <b>directement</b>, sans script ni ordinateur. Ton mot de passe sert uniquement à interroger VanMoof via ton relais — il n'est <u>jamais stocké</u>.</div>
+    <div class="row" style="margin-top:12px">
+      <div class="field">
+        <label>E-mail VanMoof</label>
+        <input id="vmEmail" type="email" autocomplete="username" placeholder="ton@email.com" spellcheck="false">
+      </div>
+      <div class="field">
+        <label>Mot de passe VanMoof</label>
+        <input id="vmPass" type="password" autocomplete="current-password" placeholder="••••••••">
+      </div>
+    </div>
+    <div class="btns" style="margin-top:14px;align-items:center">
+      <button class="primary" id="btnFetchKeys"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 18 a4 4 0 0 1 -0.5 -8 A5.5 5.5 0 0 1 16.5 8.5 a3.8 3.8 0 0 1 1 7.5"/><path d="M12 12 v6"/><polyline points="9.5 15.5 12 18 14.5 15.5"/></svg> Récupérer mes clés</button>
+      <span class="hint" id="vmStatus" style="margin:0"></span>
+    </div>
+    <details style="margin-top:12px">
+      <summary style="cursor:pointer;color:var(--dim);font-size:12px">⚙️ Relais (avancé — déjà configuré)</summary>
+      <div class="row" style="margin-top:10px;align-items:flex-end">
+        <div class="field">
+          <label>URL du relais Vercel</label>
+          <input id="vmEndpointInput" placeholder="https://ton-projet.vercel.app/api/cles-vanmoof" spellcheck="false">
+        </div>
+        <button id="btnSaveEndpoint"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3 h11 l3 3 v15 H5 Z"/><rect x="8" y="3" width="8" height="5"/><rect x="8.5" y="13" width="7" height="5"/></svg> Enregistrer</button>
+      </div>
+      <div class="hint">L'app utilise déjà le relais Funmoov par défaut — rien à faire ici. Ce champ ne sert que si tu veux pointer vers ton propre relais.</div>
+    </details>
+  </div>
+
+  <!-- IMPORT CLÉS -->
+  <div class="card">
+    <h2><span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 20 h14"/></svg></span> Importer mes clés VanMoof (manuel)</h2>
+    <div class="hint">Lance le script <b>recuperer-cles-vanmoof.py</b> sur ton ordinateur, puis colle ici le texte obtenu (ou dépose le fichier <b>mes-cles-vanmoof.txt</b>). Tous les vélos trouvés sont ajoutés d'un coup. Ton mot de passe VanMoof ne passe jamais par l'appli.</div>
+    <div id="dropZone" class="dropzone" style="margin-top:12px">
+      <textarea id="importText" placeholder="Colle ici le résultat du script, ou dépose le fichier mes-cles-vanmoof.txt…" spellcheck="false"></textarea>
+    </div>
+    <div class="btns" style="margin-top:12px;align-items:center">
+      <button class="primary" id="btnImport"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 20 h14"/></svg> Importer</button>
+      <label class="filebtn" for="importFile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3 H6 a2 2 0 0 0 -2 2 v14 a2 2 0 0 0 2 2 h12 a2 2 0 0 0 2 -2 V9 Z"/><polyline points="14 3 14 9 20 9"/></svg> Choisir un fichier</label>
+      <input type="file" id="importFile" accept=".txt,text/plain" hidden>
+    </div>
+  </div>
   </div>
 
   <nav class="nav">
@@ -1240,87 +1224,6 @@ ol.tuto a,.hint a{color:#2c5f8a}
     <div class="btns" style="margin-top:13px"><button class="danger" id="btnClearAll"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 20 7"/><path d="M6 7 l1 13 a1.5 1.5 0 0 0 1.5 1.4 h7 a1.5 1.5 0 0 0 1.5 -1.4 l1 -13"/><path d="M9.5 7 V4.5 h5 V7"/></svg> Tout supprimer</button></div>
   </div>
 
-  <!-- CLÉS -->
-  <div class="card">
-    <h2><span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="16.5" r="3.3"/><circle cx="18" cy="16.5" r="3.3"/><path d="M6 16.5 L10.5 8 H15.5 M9.5 8 H13 M13 8 L18 16.5"/><circle cx="12" cy="6.5" r="1"/></svg></span> Ajouter / modifier un vélo</h2>
-    <div class="row">
-      <div class="field" style="flex:0 0 220px">
-        <label>Vélo enregistré</label>
-        <select id="bikeSel"></select>
-      </div>
-      <div class="field">
-        <label>Nom du vélo</label>
-        <input id="bikeName" placeholder="ex. Vélo de Marie" spellcheck="false">
-      </div>
-    </div>
-    <div class="row" style="margin-top:12px">
-      <div class="field">
-        <label>Clé de chiffrement (UKEY, 32 hex)</label>
-        <input class="mono" id="key" maxlength="32" spellcheck="false">
-      </div>
-      <div class="field" style="flex:0 0 110px">
-        <label>user_key_id</label>
-        <input id="ukid" type="number" min="0" max="255" value="1">
-      </div>
-    </div>
-    <div class="btns" style="margin-top:14px;align-items:center">
-      <button id="btnSave"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3 h11 l3 3 v15 H5 Z"/><rect x="8" y="3" width="8" height="5"/><rect x="8.5" y="13" width="7" height="5"/></svg> Enregistrer</button>
-      <button class="danger" id="btnDelete"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 7 20 7"/><path d="M6 7 l1 13 a1.5 1.5 0 0 0 1.5 1.4 h7 a1.5 1.5 0 0 0 1.5 -1.4 l1 -13"/><path d="M9.5 7 V4.5 h5 V7"/></svg> Supprimer</button>
-      <label class="chk" style="margin-left:auto"><input type="checkbox" id="acceptAll" checked> Tous les appareils</label>
-    </div>
-    <div class="hint">Tes vélos sont enregistrés uniquement sur cet appareil, clés comprises. Pratique pour gérer plusieurs vélos clients.</div>
-    <div class="divider"></div>
-    <div class="btns">
-      <button class="primary" id="btnConnect">🔗 Connecter le vélo</button>
-      <button id="btnAuth" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="11" width="15" height="9.5" rx="2"/><path d="M8 11 V7 a4 4 0 0 1 7.7 -1.5"/><circle cx="12" cy="15.5" r="1.3" fill="currentColor" stroke="none"/></svg> Authentifier</button>
-      <button class="danger" id="btnDisconnect" disabled>Déconnecter</button>
-    </div>
-  </div>
-
-  <!-- EXTRACTION DIRECTE -->
-  <div class="card">
-    <h2><span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 18 a4 4 0 0 1 -0.5 -8 A5.5 5.5 0 0 1 16.5 8.5 a3.8 3.8 0 0 1 1 7.5"/><path d="M12 12 v6"/><polyline points="9.5 15.5 12 18 14.5 15.5"/></svg></span> Récupérer mes clés automatiquement</h2>
-    <div class="hint">Saisis ton compte VanMoof : l'app récupère tes vélos <b>directement</b>, sans script ni ordinateur. Ton mot de passe sert uniquement à interroger VanMoof via ton relais — il n'est <u>jamais stocké</u>.</div>
-    <div class="row" style="margin-top:12px">
-      <div class="field">
-        <label>E-mail VanMoof</label>
-        <input id="vmEmail" type="email" autocomplete="username" placeholder="ton@email.com" spellcheck="false">
-      </div>
-      <div class="field">
-        <label>Mot de passe VanMoof</label>
-        <input id="vmPass" type="password" autocomplete="current-password" placeholder="••••••••">
-      </div>
-    </div>
-    <div class="btns" style="margin-top:14px;align-items:center">
-      <button class="primary" id="btnFetchKeys"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 18 a4 4 0 0 1 -0.5 -8 A5.5 5.5 0 0 1 16.5 8.5 a3.8 3.8 0 0 1 1 7.5"/><path d="M12 12 v6"/><polyline points="9.5 15.5 12 18 14.5 15.5"/></svg> Récupérer mes clés</button>
-      <span class="hint" id="vmStatus" style="margin:0"></span>
-    </div>
-    <details style="margin-top:12px">
-      <summary style="cursor:pointer;color:var(--dim);font-size:12px">⚙️ Relais (avancé — déjà configuré)</summary>
-      <div class="row" style="margin-top:10px;align-items:flex-end">
-        <div class="field">
-          <label>URL du relais Vercel</label>
-          <input id="vmEndpointInput" placeholder="https://ton-projet.vercel.app/api/cles-vanmoof" spellcheck="false">
-        </div>
-        <button id="btnSaveEndpoint"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 3 h11 l3 3 v15 H5 Z"/><rect x="8" y="3" width="8" height="5"/><rect x="8.5" y="13" width="7" height="5"/></svg> Enregistrer</button>
-      </div>
-      <div class="hint">L'app utilise déjà le relais Funmoov par défaut — rien à faire ici. Ce champ ne sert que si tu veux pointer vers ton propre relais.</div>
-    </details>
-  </div>
-
-  <!-- IMPORT CLÉS -->
-  <div class="card">
-    <h2><span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 20 h14"/></svg></span> Importer mes clés VanMoof (manuel)</h2>
-    <div class="hint">Lance le script <b>recuperer-cles-vanmoof.py</b> sur ton ordinateur, puis colle ici le texte obtenu (ou dépose le fichier <b>mes-cles-vanmoof.txt</b>). Tous les vélos trouvés sont ajoutés d'un coup. Ton mot de passe VanMoof ne passe jamais par l'appli.</div>
-    <div id="dropZone" class="dropzone" style="margin-top:12px">
-      <textarea id="importText" placeholder="Colle ici le résultat du script, ou dépose le fichier mes-cles-vanmoof.txt…" spellcheck="false"></textarea>
-    </div>
-    <div class="btns" style="margin-top:12px;align-items:center">
-      <button class="primary" id="btnImport"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 v12"/><polyline points="7 10 12 15 17 10"/><path d="M5 20 h14"/></svg> Importer</button>
-      <label class="filebtn" for="importFile"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3 H6 a2 2 0 0 0 -2 2 v14 a2 2 0 0 0 2 2 h12 a2 2 0 0 0 2 -2 V9 Z"/><polyline points="14 3 14 9 20 9"/></svg> Choisir un fichier</label>
-      <input type="file" id="importFile" accept=".txt,text/plain" hidden>
-    </div>
-  </div>
 
 
   </div>
@@ -2120,6 +2023,7 @@ function mirrorHeroBtn(srcId,dstId){ const s=$(srcId), d=$(dstId); if(!s||!d) re
   d.onclick=()=>{ if(!s.disabled) s.click(); }; }
 mirrorHeroBtn("btnConnect","btnHeroConnect");
 mirrorHeroBtn("btnAuth","btnHeroAuth");
+if($("btnHeroSetup")) $("btnHeroSetup").onclick=()=>{ const p=$("heroSetup"); if(!p) return; const willOpen=p.hidden; p.hidden=!willOpen; $("btnHeroSetup").classList.toggle("active", willOpen); if(willOpen){ try{ p.scrollIntoView({behavior:"smooth",block:"nearest"}); }catch(_){} } };
 $("btnRead").onclick=()=>doCmd(readDiag);
 $("btnFull").onclick=()=>doCmd(fullScan);
 $("btnGearRead").onclick=()=>doCmd(readGear);
@@ -2556,7 +2460,7 @@ $("btnBmsPf").onclick=()=>{
     $("btnConnect").disabled=true;
     log("Web Bluetooth non disponible dans ce contexte.","err");
   } else {
-    log("Funmoov v98 prêt. Allume ton vélo et clique « Connecter ».","ok");
+    log("Funmoov v102 prêt. Allume ton vélo et clique « Connecter ».","ok");
   }
   if(!navigator.serial){
     $("btnBmsConnect").disabled=true;
@@ -2564,6 +2468,36 @@ $("btnBmsPf").onclick=()=>{
   }
   // PWA : installable + cache hors-ligne (nécessite un hébergement HTTPS, ex. GitHub Pages)
   if('serviceWorker' in navigator){ try{ navigator.serviceWorker.register('sw.js').catch(()=>{}); }catch(_){} }
+})();
+</script>
+
+<script>
+/* ---- Bilingue FR/EN (interface statique ; le Journal reste en français) ---- */
+(function(){
+  "use strict";
+  var g=function(id){return document.getElementById(id);};
+  var FM_EN={"Contrôle": "Control", "Sécurité": "Security", "Diagnostic": "Diagnostics", "Journal": "Log", "À propos": "About", "Vélo": "Bike", "Déverrouiller": "Unlock", "Connecter": "Connect", "Authentifier": "Authenticate", "Mode roulage": "Ride mode", "Ajouter vélos": "Add bikes", "EXPÉRIMENTAL": "EXPERIMENTAL", "Verrouiller": "Lock", "Assistance moteur": "Motor assist", "Vitesse engagée (e-shifter)": "Engaged gear (e-shifter)", "Lire": "Read", "Suivi live": "Live tracking", "Lumières": "Lights", "Sons (sonnette)": "Sounds (bell)", "Limite de vitesse": "Speed limit", "Trouver un son (n'importe quel numéro)": "Find a sound (any number)", "Jouer": "Play", "Suivant": "Next", "Définir comme sonnette": "Set as bell", "Rapport automatique engagé (1 à 4), lu sur la caractéristique": "Automatic engaged gear (1 to 4), read from characteristic", ". « Suivi live » : tourne la roue ou roule pour voir les rapports passer en temps réel.": ". « Live tracking »: spin the wheel or ride to watch gears change in real time.", "Son de la sonnette du guidon, comme l’app VanMoof. Le son choisi reste en ambre.": "Handlebar bell sound, like the VanMoof app. The selected sound stays amber.", "⚠️ Dépasser la limite légale locale change le statut du vélo sur la voie publique.": "⚠️ Exceeding your local legal limit changes the bike's road-legal status.", "Balaie les numéros avec « Suivant » jusqu'à trouver le vrai ding-dong, puis « Définir comme sonnette » — ou dis-moi le numéro et je le câble sur le bouton Ding dong.": "Sweep the numbers with « Next » until you find the real ding-dong, then « Set as bell » — or tell me the number and I'll wire it to the Ding dong button.", "Les payloads d'écriture sont câblés d'après le protocole pymoof mais peuvent demander un ajustement selon ton vélo. Chaque octet envoyé est tracé dans le journal.": "Write payloads are wired from the pymoof protocol but may need tweaking for your bike. Every byte sent is traced in the Log.", "Tous tes vélos, y compris ceux partagés avec toi. Touche « Connecter » sur une carte pour le sélectionner et lancer la connexion.": "All your bikes, including those shared with you. Tap « Connect » on a card to select it and start connecting.", "Tout supprimer": "Delete all", "Ajouter / modifier un vélo": "Add / edit a bike", "Vélo enregistré": "Saved bike", "Nom du vélo": "Bike name", "Clé de chiffrement (UKEY, 32 hex)": "Encryption key (UKEY, 32 hex)", "Enregistrer": "Save", "Supprimer": "Delete", "Tous les appareils": "All devices", "Tes vélos sont enregistrés uniquement sur cet appareil, clés comprises. Pratique pour gérer plusieurs vélos clients.": "Your bikes are stored only on this device, keys included. Handy for managing several customer bikes.", "🔗 Connecter le vélo": "🔗 Connect the bike", "Déconnecter": "Disconnect", "Récupérer mes clés automatiquement": "Get my keys automatically", "E-mail VanMoof": "VanMoof e-mail", "Mot de passe VanMoof": "VanMoof password", "Récupérer mes clés": "Get my keys", "⚙️ Relais (avancé — déjà configuré)": "⚙️ Relay (advanced — already set up)", "URL du relais Vercel": "Vercel relay URL", "L'app utilise déjà le relais Funmoov par défaut — rien à faire ici. Ce champ ne sert que si tu veux pointer vers ton propre relais.": "The app already uses the default Funmoov relay — nothing to do here. This field is only if you want to point to your own relay.", "Saisis ton compte VanMoof : l'app récupère tes vélos": "Enter your VanMoof account: the app pulls your bikes", "directement": "directly", ", sans script ni ordinateur. Ton mot de passe sert uniquement à interroger VanMoof via ton relais — il n'est": ", no script or computer. Your password is only used to query VanMoof via your relay — it is", "jamais stocké": "never stored", "Importer mes clés VanMoof (manuel)": "Import my VanMoof keys (manual)", "Importer": "Import", "Choisir un fichier": "Choose a file", "Lance le script": "Run the script", "sur ton ordinateur, puis colle ici le texte obtenu (ou dépose le fichier": "on your computer, then paste the result here (or drop the file", "). Tous les vélos trouvés sont ajoutés d'un coup. Ton mot de passe VanMoof ne passe jamais par l'appli.": "). All bikes found are added at once. Your VanMoof password never goes through the app.", "Batterie module": "Module battery", "Batterie moteur": "Motor battery", "Verrou": "Lock state", "Codes erreur": "Error codes", "Lire le diagnostic": "Read diagnostics", "Scan complet (brut)": "Full scan (raw)", "Découverte complète": "Full discovery", "Enregistrer (roulage)": "Record (riding)", "« Scan complet » lit les caractéristiques connues. « Découverte complète » énumère": "« Full scan » reads the known characteristics. « Full discovery » lists", "toutes": "all", "les caractéristiques du vélo (même non mappées) — c'est l'outil pour trouver des fonctions cachées comme le mode de vitesse.": "the bike's characteristics (even unmapped ones) — the tool to find hidden functions like the gear mode.", "Surveillance de charge": "Charge monitoring", "Cible 80 %": "Target 80%", "Cible 90 %": "Target 90%", "Cible 95 %": "Target 95%", "Cible 100 %": "Target 100%", "Alerte à la cible": "Alert at target", "Détecter le signal de charge": "Detect charge signal", "Charge détectée via l'état batterie du vélo (quelques secondes). Tuile + batterie du hero mises à jour toutes seules.": "Charge detected from the bike's battery state (a few seconds). Diagnostics tile + hero battery update on their own.", "« Alerte à la cible » : quand le niveau atteint ta cible pendant la charge, la sonnette du vélo sonne + message pour débrancher. Garde le téléphone connecté pendant la charge.": "« Alert at target »: when the level reaches your target while charging, the bike's bell rings + a message to unplug. Keep the phone connected while charging.", ": chargeur": ": charger", "débranché": "unplugged", ", clique le bouton (il prend une photo de l'état), puis": ", click the button (it takes a snapshot of the state), then", "branche le chargeur": "plug in the charger", ". L'app surveille 45 s et affiche dans le Journal quel octet change au branchement — envoie-moi ces lignes « ⚡ ».": ". The app watches for 45 s and shows in the Log which byte changes on plug-in — send me those « ⚡ » lines.", "Infos & firmwares": "Info & firmware", "Numéro de cadre": "Frame number", "Firmware vélo": "Bike firmware", "Firmware BLE": "BLE firmware", "Firmware contrôleur": "Controller firmware", "Surveiller les erreurs": "Monitor errors", "Lit les erreurs en continu (toutes les 2 s) pour attraper les défauts intermittents, comme l'erreur 44 de l'e-shifter.": "Reads errors continuously (every 2 s) to catch intermittent faults, like e-shifter error 44.", "Mode BMS — cellules batterie": "BMS mode — battery cells", "CÂBLE UART · PC": "UART CABLE · PC", "Connecter la batterie (UART)": "Connect the battery (UART)", "Lire les cellules": "Read the cells", "Tension pack": "Pack voltage", "Courant": "Current", "Température": "Temperature", "Écart cellules": "Cell spread", "Santé (SoH)": "Health (SoH)", "Capacité restante": "Remaining capacity", "Erreurs BMS": "BMS faults", "Alertes BMS": "BMS warnings", "Numéro de série (ESN)": "Serial number (ESN)", "Corrections BMS": "BMS fixes", "À UTILISER AVEC PRÉCAUTION": "USE WITH CAUTION", "Connecte la batterie et clique d'abord « Lire les cellules » pour vérifier l'état. Retire puis remets le pont TEST juste avant chaque action : le BMS se rendort vite. Sauvegarde l'état avant de modifier.": "Connect the battery and click « Read the cells » first to check its state. Remove then refit the TEST jumper right before each action: the BMS falls asleep quickly. Save the state before changing anything.", "Remise à zéro des cycles": "Reset cycles", "Vide le journal du BMS (commande « Log Clear »). À faire après un changement de cellules.": "Clears the BMS log (« Log Clear » command). Do this after replacing cells.", "Vider le journal": "Clear the log", "ESN (14 caractères)": "ESN (14 characters)", "Date AAAAMMJJ (option)": "Date YYYYMMDD (optional)", "Si la date reste vide, la date de fabrication actuelle est conservée. L'ESN est relu après l'écriture.": "If the date is left empty, the current manufacturing date is kept. The ESN is read back after writing.", "Écrire l'ESN": "Write the ESN", "Erreur « Power Failure »": "« Power Failure » error", "Efface le flag d'erreur PF. Ne le fais jamais sans avoir vérifié que les cellules sont saines.": "Clears the PF error flag. Never do this without checking that the cells are healthy.", "J'ai vérifié les cellules (aucune ne dérive, aucune n'est gonflée)": "I've checked the cells (none drifting, none swollen)", "Effacer le flag PF": "Clear the PF flag", "Alarme antivol": "Anti-theft alarm", "Désarmer": "Disarm", "Armer": "Arm", "Lire l'état": "Read state", "Arme ou désarme l'alarme de mouvement (armé = 1, désarmé = 0, confirmé par la relecture). « Lire l'état » affiche l'état actuel.": "Arms or disarms the motion alarm (armed = 1, disarmed = 0, confirmed by read-back). « Read state » shows the current state.", "Code de déverrouillage": "Unlock code", "Lire le code actuel": "Read current code", "Écrire": "Write", "Code à 3 chiffres (1–9), tapé sur le bouton du guidon : 159 = 1 appui · pause · 5 appuis · pause · 9 appuis. ⚠️ La lecture ne renvoie pas le code stocké (sécurité) — la seule vraie vérification est de le taper sur un vélo complet. Tu peux toujours déverrouiller via l'appli.": "3-digit code (1–9), tapped on the handlebar button: 159 = 1 press · pause · 5 presses · pause · 9 presses. ⚠️ Reading doesn't return the stored code (security) — the only real check is to tap it on a complete bike. You can always unlock via the app.", "Copier": "Copy", "Funmoov est un outil indépendant, non officiel.": "Funmoov is an independent, unofficial tool.", "Il n'est ni affilié à, ni approuvé par, ni associé à VanMoof. « VanMoof » est une marque de son propriétaire, utilisée ici à titre uniquement descriptif pour indiquer la compatibilité.": "It is not affiliated with, endorsed by, or associated with VanMoof. « VanMoof » is a trademark of its owner, used here only descriptively to indicate compatibility.", "Funmoov fonctionne avec des vélos auxquels l'utilisateur a légitimement accès, au moyen des clés de son propre vélo.": "Funmoov works with bikes the user legitimately has access to, using the keys of their own bike.", "L'outil est fourni « en l'état », sans aucune garantie. L'utilisateur est seul responsable de l'usage qu'il en fait, y compris des réglages affectant la conformité légale du vélo (vitesse, puissance) ou son bon fonctionnement. Dépasser la limite de vitesse légale locale peut rendre le vélo non conforme sur la voie publique.": "The tool is provided « as is », without any warranty. The user alone is responsible for how they use it, including settings that affect the bike's legal compliance (speed, power) or its proper operation. Exceeding the local legal speed limit may make the bike non-compliant on public roads.", "Funmoov décline toute responsabilité en cas de dommage, perte de données ou dysfonctionnement résultant de son utilisation.": "Funmoov disclaims all liability for any damage, data loss or malfunction resulting from its use.", "Funmoov — outil indépendant, non affilié à VanMoof. Fourni sans garantie ; usage aux risques de l'utilisateur.": "Funmoov — independent tool, not affiliated with VanMoof. Provided without warranty; use at your own risk.", "Entretien & réparation VanMoof — funmoovparis.fr": "VanMoof service & repair — funmoovparis.fr", "✕ Quitter": "✕ Exit", "Rapport": "Gear", "Batterie": "Battery"}, FM_PH={"bikeName": {"fr": "ex. Vélo de Marie", "en": "e.g. Marie's bike"}, "vmEmail": {"fr": "ton@email.com", "en": "you@email.com"}, "importText": {"fr": "Colle ici le résultat du script, ou dépose le fichier mes-cles-vanmoof.txt…", "en": "Paste the script output here, or drop the mes-cles-vanmoof.txt file…"}, "backupCode": {"fr": "ex. 159", "en": "e.g. 159"}}, FM_TITLE={"btnShare": {"fr": "Partager l'app", "en": "Share the app"}, "heroBat": {"fr": "Batterie", "en": "Battery"}, "btnSoundNext": {"fr": "Jouer le son suivant", "en": "Play next sound"}, "btnSetBell": {"fr": "Fait du son affiché ci-dessus la sonnette du vélo", "en": "Sets the sound shown above as the bike's bell"}, "soundId": {"fr": "N° du son", "en": "Sound #"}, "soundCount": {"fr": "Répétitions", "en": "Repeats"}, "btnLang": {"fr": "Langue / Language", "en": "Langue / Language"}};
+  var FM_FR={}; for(var k in FM_EN){ FM_FR[FM_EN[k]]=k; }
+  function walk(node,map){
+    if(node.nodeType===3){ var t=node.nodeValue.trim(); if(t && map[t]!=null) node.nodeValue=node.nodeValue.replace(t,map[t]); return; }
+    if(node.nodeType!==1) return;
+    var tag=node.tagName; if(tag==='SCRIPT'||tag==='STYLE') return;
+    if(node.id==='console') return;            // le journal reste en FR
+    for(var i=0;i<node.childNodes.length;i++) walk(node.childNodes[i],map);
+  }
+  var cur='fr';
+  function apply(target){
+    if(target!==cur){ walk(document.body, target==='en'?FM_EN:FM_FR); cur=target; }
+    for(var id in FM_PH){ var e=g(id); if(e) e.placeholder=FM_PH[id][target]; }
+    for(var id2 in FM_TITLE){ var e2=g(id2); if(e2) e2.title=FM_TITLE[id2][target]; }
+    try{ document.documentElement.lang=target; }catch(_){}
+    try{ localStorage.setItem('fm_lang',target); }catch(_){}
+    var lb=g('btnLang'); if(lb) lb.textContent=(target==='en'?'FR':'EN');
+  }
+  var L=null; try{ L=localStorage.getItem('fm_lang'); }catch(_){}
+  if(!L){ L=((navigator.language||'fr').toLowerCase().indexOf('fr')===0)?'fr':'en'; }
+  apply(L);
+  var lb=g('btnLang'); if(lb) lb.onclick=function(){ apply(cur==='fr'?'en':'fr'); };
 })();
 </script>
 </body>
