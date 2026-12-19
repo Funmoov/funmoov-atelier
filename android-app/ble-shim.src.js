@@ -172,10 +172,13 @@ import { BleClient, numbersToDataView } from '@capacitor-community/bluetooth-le'
 
   // ---- Sélecteur de vélo (scan maison, liste en direct) ----
   function css(el, s) { el.setAttribute('style', s); }
+  // Un VanMoof S3/X3 s'annonce en "ES3-..." ou "EX3-..." (ou contient "moof").
+  function isBike(name) { return !!name && (/^e[sx]3/i.test(name) || /moof/i.test(name)); }
   function scanAndPick() {
     return new Promise(function (resolve, reject) {
       var found = {};     // deviceId -> {id,name,rssi}
       var done = false;
+      var onlyBikes = true;
 
       var ov = document.createElement('div');
       css(ov, 'position:fixed;inset:0;z-index:999999;background:rgba(3,10,18,.78);display:flex;align-items:center;justify-content:center;padding:18px;font-family:system-ui,-apple-system,sans-serif;');
@@ -187,6 +190,14 @@ import { BleClient, numbersToDataView } from '@capacitor-community/bluetooth-le'
       var sub = document.createElement('div');
       css(sub, 'padding:0 18px 12px;font-size:12px;color:#8ca0b4;border-bottom:1px solid #294056;');
       sub.textContent = 'Recherche en cours… réveille le vélo s\'il n\'apparaît pas.';
+      var filterBar = document.createElement('div');
+      css(filterBar, 'padding:10px 18px 2px;');
+      var toggle = document.createElement('button');
+      css(toggle, 'padding:6px 12px;border-radius:999px;border:1px solid #294056;background:#1e3a52;color:#edb64b;font-size:12px;font-weight:600;');
+      function updateToggle() { toggle.textContent = onlyBikes ? '🚲 Vélos VanMoof — afficher tout' : '📡 Tous les appareils — filtrer les vélos'; }
+      toggle.onclick = function () { onlyBikes = !onlyBikes; updateToggle(); render(); };
+      updateToggle();
+      filterBar.appendChild(toggle);
       var list = document.createElement('div');
       css(list, 'flex:1;overflow-y:auto;padding:8px 10px;min-height:90px;');
       var foot = document.createElement('div');
@@ -198,7 +209,7 @@ import { BleClient, numbersToDataView } from '@capacitor-community/bluetooth-le'
       cancel.textContent = 'Annuler';
       css(cancel, 'padding:9px 16px;border-radius:10px;border:1px solid #294056;background:#1e3a52;color:#edb64b;font-size:14px;font-weight:600;');
       foot.appendChild(rescan); foot.appendChild(cancel);
-      card.appendChild(head); card.appendChild(sub); card.appendChild(list); card.appendChild(foot);
+      card.appendChild(head); card.appendChild(sub); card.appendChild(filterBar); card.appendChild(list); card.appendChild(foot);
       ov.appendChild(card); document.body.appendChild(ov);
 
       var timer = null;
@@ -210,11 +221,14 @@ import { BleClient, numbersToDataView } from '@capacitor-community/bluetooth-le'
 
       function render() {
         var ids = Object.keys(found).sort(function (a, b) { return (found[b].rssi || -999) - (found[a].rssi || -999); });
+        if (onlyBikes) ids = ids.filter(function (id) { return isBike(found[id].name); });
         list.innerHTML = '';
         if (!ids.length) {
           var none = document.createElement('div');
-          css(none, 'padding:18px;color:#5c768f;font-size:13px;text-align:center;');
-          none.textContent = 'Aucun appareil pour l\'instant…';
+          css(none, 'padding:18px;color:#5c768f;font-size:13px;text-align:center;line-height:1.5;');
+          none.textContent = onlyBikes
+            ? 'Aucun vélo VanMoof détecté… réveille-le, ou touche « afficher tout ».'
+            : 'Aucun appareil pour l\'instant…';
           list.appendChild(none); return;
         }
         ids.forEach(function (id) {
