@@ -24,6 +24,22 @@ import { BleClient, numbersToDataView } from '@capacitor-community/bluetooth-le'
     return numbersToDataView(Array.from(data));
   }
 
+  // Délai de sécurité : aucune opération BLE native ne doit pouvoir bloquer
+  // le verrou de l'app indéfiniment. Si elle ne répond pas à temps -> rejet,
+  // le verrou se libère et l'app reste réactive.
+  function withTimeout(p, ms, label) {
+    return new Promise(function (resolve, reject) {
+      var settled = false;
+      var to = setTimeout(function () {
+        if (!settled) { settled = true; reject(new Error('Délai dépassé (' + label + ')')); }
+      }, ms);
+      Promise.resolve(p).then(
+        function (v) { if (!settled) { settled = true; clearTimeout(to); resolve(v); } },
+        function (e) { if (!settled) { settled = true; clearTimeout(to); reject(e); } }
+      );
+    });
+  }
+
   var initPromise = null;
   function ensureInit() {
     // neverForLocation:false -> scan le plus compatible possible pour découvrir
@@ -52,25 +68,25 @@ import { BleClient, numbersToDataView } from '@capacitor-community/bluetooth-le'
   }
   Char.prototype.readValue = function () {
     var self = this;
-    return BleClient.read(this._dev, this._svcUuid, this.uuid).then(function (dv) {
+    return withTimeout(BleClient.read(this._dev, this._svcUuid, this.uuid), 7000, 'lecture ' + this.uuid.slice(4, 8)).then(function (dv) {
       self.value = dv; return dv;
     });
   };
   Char.prototype.writeValueWithResponse = function (data) {
-    return BleClient.write(this._dev, this._svcUuid, this.uuid, toDataView(data));
+    return withTimeout(BleClient.write(this._dev, this._svcUuid, this.uuid, toDataView(data)), 7000, 'écriture ' + this.uuid.slice(4, 8));
   };
   Char.prototype.writeValueWithoutResponse = function (data) {
-    return BleClient.writeWithoutResponse(this._dev, this._svcUuid, this.uuid, toDataView(data));
+    return withTimeout(BleClient.writeWithoutResponse(this._dev, this._svcUuid, this.uuid, toDataView(data)), 7000, 'écriture ' + this.uuid.slice(4, 8));
   };
   Char.prototype.writeValue = function (data) { return this.writeValueWithResponse(data); };
   Char.prototype.startNotifications = function () {
     var self = this;
     if (this._notifying) return Promise.resolve(this);
-    return BleClient.startNotifications(this._dev, this._svcUuid, this.uuid, function (dv) {
+    return withTimeout(BleClient.startNotifications(this._dev, this._svcUuid, this.uuid, function (dv) {
       self.value = dv;
       var ev = { target: self, type: "characteristicvaluechanged" };
       self._listeners.forEach(function (fn) { try { fn(ev); } catch (e) {} });
-    }).then(function () { self._notifying = true; return self; });
+    }), 7000, 'notif ' + this.uuid.slice(4, 8)).then(function () { self._notifying = true; return self; });
   };
   Char.prototype.stopNotifications = function () {
     var self = this;
@@ -112,7 +128,7 @@ import { BleClient, numbersToDataView } from '@capacitor-community/bluetooth-le'
   }
   Server.prototype._loadServices = function () {
     var self = this;
-    return BleClient.getServices(this.device.id).then(function (svcs) {
+    return withTimeout(BleClient.getServices(this.device.id), 12000, 'services').then(function (svcs) {
       self._services = svcs.map(function (s) { return new Service(self.device.id, s); });
       self._byUuid = {};
       self._services.forEach(function (s) { self._byUuid[s.uuid] = s; });
@@ -122,10 +138,10 @@ import { BleClient, numbersToDataView } from '@capacitor-community/bluetooth-le'
   Server.prototype.connect = function () {
     var self = this;
     return ensureInit().then(function () {
-      return BleClient.connect(self.device.id, function () {
+      return withTimeout(BleClient.connect(self.device.id, function () {
         self.connected = false;
         self.device._onDisconnect();
-      });
+      }), 15000, 'connexion');
     }).then(function () {
       self.connected = true;
       return self._loadServices();
