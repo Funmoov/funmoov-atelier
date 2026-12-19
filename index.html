@@ -1696,8 +1696,9 @@ async function openRide(){
   $("rideMode").hidden=false;
   try{ if(navigator.wakeLock) rideWake=await navigator.wakeLock.request("screen"); }catch(_){}
   rideBatN=0; rideLastSp=null; $("rideSpeed").innerHTML=matrixDigits("0"); rideTick();
-  rideTimer=setInterval(rideTick,900);
-  if(authed && !recorder){ for(const k in recSnap) delete recSnap[k]; recorder=setInterval(recordTick,2500); $("btnRecord").classList.add("active"); recByRide=true; log("Enregistrement démarré automatiquement (roulage).","ok"); }
+  rideTimer=setInterval(rideTick,1100);
+  // Enregistrement (diff-scan lourd) NON démarré automatiquement : il saturait
+  // le Bluetooth natif et figeait l'app. À lancer manuellement via « Enregistrer » si besoin (rétro-ingénierie).
   log("Mode roulage activé.","ok");
 }
 function closeRide(){
@@ -2462,7 +2463,7 @@ $("btnBmsPf").onclick=()=>{
     $("btnConnect").disabled=true;
     log("Web Bluetooth non disponible dans ce contexte.","err");
   } else {
-    log("Funmoov v104 prêt. Allume ton vélo et clique « Connecter ».","ok");
+    log("Funmoov v105 prêt. Allume ton vélo et clique « Connecter ».","ok");
   }
   if(!navigator.serial){
     $("btnBmsConnect").disabled=true;
