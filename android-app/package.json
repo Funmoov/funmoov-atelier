@@ -4,10 +4,12 @@
   "private": true,
   "description": "Coquille Android (Capacitor) de l'app Funmoov",
   "devDependencies": {
-    "@capacitor/cli": "^6.2.0"
+    "@capacitor/cli": "^6.2.0",
+    "esbuild": "^0.24.0"
   },
   "dependencies": {
     "@capacitor/core": "^6.2.0",
-    "@capacitor/android": "^6.2.0"
+    "@capacitor/android": "^6.2.0",
+    "@capacitor-community/bluetooth-le": "^6.0.0"
   }
 }
