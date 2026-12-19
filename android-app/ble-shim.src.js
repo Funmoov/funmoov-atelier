@@ -26,7 +26,9 @@ import { BleClient, numbersToDataView } from '@capacitor-community/bluetooth-le'
 
   var initPromise = null;
   function ensureInit() {
-    if (!initPromise) initPromise = BleClient.initialize({ androidNeverForLocation: true });
+    // neverForLocation:false -> scan le plus compatible possible pour découvrir
+    // les appareils (certains Android ne renvoient rien autrement).
+    if (!initPromise) initPromise = BleClient.initialize({ androidNeverForLocation: false });
     return initPromise;
   }
 
@@ -168,18 +170,101 @@ import { BleClient, numbersToDataView } from '@capacitor-community/bluetooth-le'
       this._disc = this._disc.filter(function (x) { return x !== fn; });
   };
 
-  function requestDevice(opts) {
-    opts = opts || {};
-    return ensureInit().then(function () {
-      var req = {};
-      if (opts.optionalServices) req.optionalServices = opts.optionalServices.map(norm);
-      // On scanne large et on laisse le sélecteur natif choisir : un VanMoof
-      // n'annonce pas toujours ses UUID de service, donc filtrer dessus pourrait
-      // ne rien montrer. L'utilisateur choisit son vélo par son nom.
-      return BleClient.requestDevice(req);
-    }).then(function (res) {
-      return new Device(res.deviceId, res.name);
+  // ---- Sélecteur de vélo (scan maison, liste en direct) ----
+  function css(el, s) { el.setAttribute('style', s); }
+  function scanAndPick() {
+    return new Promise(function (resolve, reject) {
+      var found = {};     // deviceId -> {id,name,rssi}
+      var done = false;
+
+      var ov = document.createElement('div');
+      css(ov, 'position:fixed;inset:0;z-index:999999;background:rgba(3,10,18,.78);display:flex;align-items:center;justify-content:center;padding:18px;font-family:system-ui,-apple-system,sans-serif;');
+      var card = document.createElement('div');
+      css(card, 'width:100%;max-width:460px;max-height:82vh;display:flex;flex-direction:column;background:#152a3e;border:1px solid #294056;border-radius:16px;overflow:hidden;color:#e9eff5;box-shadow:0 20px 60px rgba(0,0,0,.5);');
+      var head = document.createElement('div');
+      css(head, 'padding:16px 18px 6px;font-size:16px;font-weight:700;');
+      head.textContent = 'Choisis ton vélo';
+      var sub = document.createElement('div');
+      css(sub, 'padding:0 18px 12px;font-size:12px;color:#8ca0b4;border-bottom:1px solid #294056;');
+      sub.textContent = 'Recherche en cours… réveille le vélo s\'il n\'apparaît pas.';
+      var list = document.createElement('div');
+      css(list, 'flex:1;overflow-y:auto;padding:8px 10px;min-height:90px;');
+      var foot = document.createElement('div');
+      css(foot, 'padding:12px 16px;border-top:1px solid #294056;display:flex;justify-content:space-between;gap:10px;');
+      var rescan = document.createElement('button');
+      rescan.textContent = '↻ Relancer';
+      css(rescan, 'padding:9px 16px;border-radius:10px;border:1px solid #294056;background:#1e3a52;color:#e9eff5;font-size:14px;');
+      var cancel = document.createElement('button');
+      cancel.textContent = 'Annuler';
+      css(cancel, 'padding:9px 16px;border-radius:10px;border:1px solid #294056;background:#1e3a52;color:#edb64b;font-size:14px;font-weight:600;');
+      foot.appendChild(rescan); foot.appendChild(cancel);
+      card.appendChild(head); card.appendChild(sub); card.appendChild(list); card.appendChild(foot);
+      ov.appendChild(card); document.body.appendChild(ov);
+
+      var timer = null;
+      function stopScan() { try { BleClient.stopLEScan().catch(function () {}); } catch (e) {} if (timer) { clearTimeout(timer); timer = null; } }
+      function cleanup() { stopScan(); if (ov.parentNode) ov.parentNode.removeChild(ov); }
+      function pick(d) { if (done) return; done = true; cleanup(); resolve(new Device(d.id, d.name)); }
+      function abort() { if (done) return; done = true; cleanup(); var e = new Error('Sélection annulée.'); e.name = 'NotFoundError'; reject(e); }
+      cancel.onclick = abort;
+
+      function render() {
+        var ids = Object.keys(found).sort(function (a, b) { return (found[b].rssi || -999) - (found[a].rssi || -999); });
+        list.innerHTML = '';
+        if (!ids.length) {
+          var none = document.createElement('div');
+          css(none, 'padding:18px;color:#5c768f;font-size:13px;text-align:center;');
+          none.textContent = 'Aucun appareil pour l\'instant…';
+          list.appendChild(none); return;
+        }
+        ids.forEach(function (id) {
+          var d = found[id];
+          var b = document.createElement('button');
+          css(b, 'display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;margin:5px 0;border-radius:10px;border:1px solid #294056;background:#1e3a52;color:#e9eff5;font-size:14px;text-align:left;cursor:pointer;');
+          var nm = document.createElement('span');
+          css(nm, 'font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;');
+          nm.textContent = d.name || ('(sans nom) ' + id.slice(0, 8));
+          var rs = document.createElement('span');
+          css(rs, 'font-size:11px;color:#8ca0b4;flex:none;');
+          rs.textContent = (d.rssi != null ? d.rssi + ' dBm' : '');
+          b.appendChild(nm); b.appendChild(rs);
+          b.onclick = function () { pick(d); };
+          list.appendChild(b);
+        });
+      }
+      render();
+
+      function startScan() {
+        found = {}; render();
+        sub.textContent = 'Recherche en cours… réveille le vélo s\'il n\'apparaît pas.';
+        stopScan();
+        ensureInit().then(function () {
+          return BleClient.requestLEScan({ allowDuplicates: false }, function (res) {
+            try {
+              var dev = res.device || {};
+              var id = dev.deviceId; if (!id) return;
+              var name = dev.name || res.localName || null;
+              var prev = found[id] || {};
+              found[id] = { id: id, name: name || prev.name || null, rssi: (res.rssi != null ? res.rssi : prev.rssi) };
+              render();
+            } catch (e) {}
+          });
+        }).catch(function (err) {
+          if (done) return;
+          sub.textContent = 'Erreur de scan : ' + (err && err.message ? err.message : err);
+        });
+        timer = setTimeout(function () {
+          try { BleClient.stopLEScan().catch(function () {}); } catch (e) {}
+          sub.textContent = 'Scan terminé. Vélo absent ? réveille-le puis « Relancer ».';
+        }, 20000);
+      }
+      rescan.onclick = startScan;
+      startScan();
     });
+  }
+
+  function requestDevice(opts) {
+    return ensureInit().then(function () { return scanAndPick(); });
   }
 
   navigator.bluetooth = {
@@ -187,5 +272,5 @@ import { BleClient, numbersToDataView } from '@capacitor-community/bluetooth-le'
     getAvailability: function () { return Promise.resolve(true); }
   };
 
-  console.log("[Funmoov] Bluetooth natif prêt (adaptateur Capacitor).");
+  console.log("[Funmoov] Bluetooth natif prêt (adaptateur Capacitor + scan maison).");
 })();
