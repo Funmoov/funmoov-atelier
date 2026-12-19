@@ -1,0 +1,85 @@
+name: Build Android APK (Client)
+
+# Compile la version CLIENT de Funmoov : app épurée (sans Journal, BMS,
+# enregistrement, outils bruts), logo « funmoov PARIS », appId distinct
+# pour qu'elle s'installe à côté de l'app atelier.
+
+on:
+  push:
+    paths:
+      - 'index.html'
+      - 'sw.js'
+      - 'manifest.json'
+      - 'android-app/**'
+      - '.github/workflows/android-client.yml'
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v4
+
+      - name: Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Copier l'app web dans www/
+        run: |
+          cd android-app
+          mkdir -p www
+          cp ../index.html    www/ 2>/dev/null || true
+          cp ../sw.js         www/ 2>/dev/null || true
+          cp ../manifest.json www/ 2>/dev/null || true
+          cp ../*.png         www/ 2>/dev/null || true
+
+      - name: Installer les dépendances Capacitor
+        run: cd android-app && npm install
+
+      - name: Fabriquer l'adaptateur Bluetooth natif
+        run: cd android-app && npx esbuild ble-shim.src.js --bundle --format=iife --outfile=www/ble-shim.js
+
+      - name: Injecter l'adaptateur + activer le mode client
+        run: |
+          cd android-app
+          TAG="<script src=\"ble-shim.js?b=${GITHUB_RUN_NUMBER}\"></script>"
+          sed -i "s#<body>#<body>\n<script>window.FM_CLIENT=true;</script>\n${TAG}#" www/index.html
+          echo "Vérif :" && grep -n "FM_CLIENT\|ble-shim.js" www/index.html || (echo "ECHEC injection" && exit 1)
+
+      - name: Logo + identité CLIENT
+        run: |
+          cd android-app
+          cp assets-client/* assets/
+          sed -i 's/"appId": "fr.funmoovparis.atelier"/"appId": "fr.funmoovparis.client"/' capacitor.config.json
+          sed -i 's/"appName": "Funmoov Atelier"/"appName": "Funmoov"/' capacitor.config.json
+          echo "Config client :" && cat capacitor.config.json
+
+      - name: Générer le projet Android
+        run: cd android-app && npx cap add android
+
+      - name: Générer les icônes Funmoov (logo client)
+        run: cd android-app && npx @capacitor/assets generate --android
+
+      - name: Synchroniser
+        run: cd android-app && npx cap sync android
+
+      - name: Compiler l'apk (debug)
+        run: |
+          cd android-app/android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: Publier l'apk client
+        uses: actions/upload-artifact@v4
+        with:
+          name: funmoov-client-apk
+          path: android-app/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
