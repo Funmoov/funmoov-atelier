@@ -1089,8 +1089,9 @@
       <label class="chk" style="margin-left:auto"><input type="checkbox" id="acceptAll" checked> Tous les appareils</label>
     </div>
     <div class="hint">Tes vélos sont enregistrés uniquement sur cet appareil, clés comprises. Pratique pour gérer plusieurs vélos clients.</div>
-    <div class="divider"></div>
-    <div class="btns">
+    <!-- Options de connexion masquées (connexion via le hero) ; boutons gardés dans le DOM car le hero les pilote. -->
+    <div class="divider" hidden></div>
+    <div class="btns" hidden>
       <button class="primary" id="btnConnect">🔗 Connecter le vélo</button>
       <button id="btnAuth" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4.5" y="11" width="15" height="9.5" rx="2"/><path d="M8 11 V7 a4 4 0 0 1 7.7 -1.5"/><circle cx="12" cy="15.5" r="1.3" fill="currentColor" stroke="none"/></svg> Authentifier</button>
       <button class="danger" id="btnDisconnect" disabled>Déconnecter</button>
@@ -2461,7 +2462,7 @@ $("btnBmsPf").onclick=()=>{
     $("btnConnect").disabled=true;
     log("Web Bluetooth non disponible dans ce contexte.","err");
   } else {
-    log("Funmoov v103 prêt. Allume ton vélo et clique « Connecter ».","ok");
+    log("Funmoov v104 prêt. Allume ton vélo et clique « Connecter ».","ok");
   }
   if(!navigator.serial){
     $("btnBmsConnect").disabled=true;
