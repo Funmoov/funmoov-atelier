@@ -40,6 +40,18 @@ import { BleClient, numbersToDataView } from '@capacitor-community/bluetooth-le'
     });
   }
 
+  // File d'attente GATT : Android n'autorise qu'UNE opération Bluetooth à la
+  // fois par connexion. Si deux se chevauchent, l'une est abandonnée en
+  // silence (promesse jamais résolue) -> gel. On sérialise donc tout ici :
+  // chaque opération attend que la précédente soit terminée. Le timeout sert
+  // de filet : une opération bloquée libère la file au bout du délai.
+  var _chain = Promise.resolve();
+  function serial(label, ms, make) {
+    var run = _chain.then(function () { return withTimeout(make(), ms, label); });
+    _chain = run.then(function () {}, function () {}); // la file continue quoi qu'il arrive
+    return run;
+  }
+
   var initPromise = null;
   function ensureInit() {
     // neverForLocation:false -> scan le plus compatible possible pour découvrir
@@ -68,31 +80,41 @@ import { BleClient, numbersToDataView } from '@capacitor-community/bluetooth-le'
   }
   Char.prototype.readValue = function () {
     var self = this;
-    return withTimeout(BleClient.read(this._dev, this._svcUuid, this.uuid), 7000, 'lecture ' + this.uuid.slice(4, 8)).then(function (dv) {
-      self.value = dv; return dv;
-    });
+    if (!this.properties.read) return Promise.reject(new Error('Caractéristique non lisible ' + this.uuid.slice(4, 8)));
+    return serial('lecture ' + this.uuid.slice(4, 8), 6000, function () {
+      return BleClient.read(self._dev, self._svcUuid, self.uuid);
+    }).then(function (dv) { self.value = dv; return dv; });
   };
   Char.prototype.writeValueWithResponse = function (data) {
-    return withTimeout(BleClient.write(this._dev, this._svcUuid, this.uuid, toDataView(data)), 7000, 'écriture ' + this.uuid.slice(4, 8));
+    var self = this, dv = toDataView(data);
+    return serial('écriture ' + this.uuid.slice(4, 8), 6000, function () {
+      return BleClient.write(self._dev, self._svcUuid, self.uuid, dv);
+    });
   };
   Char.prototype.writeValueWithoutResponse = function (data) {
-    return withTimeout(BleClient.writeWithoutResponse(this._dev, this._svcUuid, this.uuid, toDataView(data)), 7000, 'écriture ' + this.uuid.slice(4, 8));
+    var self = this, dv = toDataView(data);
+    return serial('écriture ' + this.uuid.slice(4, 8), 6000, function () {
+      return BleClient.writeWithoutResponse(self._dev, self._svcUuid, self.uuid, dv);
+    });
   };
   Char.prototype.writeValue = function (data) { return this.writeValueWithResponse(data); };
   Char.prototype.startNotifications = function () {
     var self = this;
     if (this._notifying) return Promise.resolve(this);
-    return withTimeout(BleClient.startNotifications(this._dev, this._svcUuid, this.uuid, function (dv) {
-      self.value = dv;
-      var ev = { target: self, type: "characteristicvaluechanged" };
-      self._listeners.forEach(function (fn) { try { fn(ev); } catch (e) {} });
-    }), 7000, 'notif ' + this.uuid.slice(4, 8)).then(function () { self._notifying = true; return self; });
+    return serial('notif ' + this.uuid.slice(4, 8), 6000, function () {
+      return BleClient.startNotifications(self._dev, self._svcUuid, self.uuid, function (dv) {
+        self.value = dv;
+        var ev = { target: self, type: "characteristicvaluechanged" };
+        self._listeners.forEach(function (fn) { try { fn(ev); } catch (e) {} });
+      });
+    }).then(function () { self._notifying = true; return self; });
   };
   Char.prototype.stopNotifications = function () {
     var self = this;
     if (!this._notifying) return Promise.resolve(this);
-    return BleClient.stopNotifications(this._dev, this._svcUuid, this.uuid)
-      .catch(function () {}).then(function () { self._notifying = false; return self; });
+    return serial('stop notif ' + this.uuid.slice(4, 8), 6000, function () {
+      return BleClient.stopNotifications(self._dev, self._svcUuid, self.uuid);
+    }).catch(function () {}).then(function () { self._notifying = false; return self; });
   };
   Char.prototype.addEventListener = function (type, fn) {
     if (type === "characteristicvaluechanged") this._listeners.push(fn);
@@ -128,7 +150,7 @@ import { BleClient, numbersToDataView } from '@capacitor-community/bluetooth-le'
   }
   Server.prototype._loadServices = function () {
     var self = this;
-    return withTimeout(BleClient.getServices(this.device.id), 12000, 'services').then(function (svcs) {
+    return serial('services', 12000, function () { return BleClient.getServices(self.device.id); }).then(function (svcs) {
       self._services = svcs.map(function (s) { return new Service(self.device.id, s); });
       self._byUuid = {};
       self._services.forEach(function (s) { self._byUuid[s.uuid] = s; });
@@ -138,10 +160,12 @@ import { BleClient, numbersToDataView } from '@capacitor-community/bluetooth-le'
   Server.prototype.connect = function () {
     var self = this;
     return ensureInit().then(function () {
-      return withTimeout(BleClient.connect(self.device.id, function () {
-        self.connected = false;
-        self.device._onDisconnect();
-      }), 15000, 'connexion');
+      return serial('connexion', 15000, function () {
+        return BleClient.connect(self.device.id, function () {
+          self.connected = false;
+          self.device._onDisconnect();
+        });
+      });
     }).then(function () {
       self.connected = true;
       return self._loadServices();
