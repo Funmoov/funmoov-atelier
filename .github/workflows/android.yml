@@ -1,6 +1,6 @@
 name: Build Android APK
 
-# Compile l'app Funmoov en une apk Android installable.
+# Compile l'app Funmoov en une apk Android installable, avec le Bluetooth natif.
 # Se lance à chaque push touchant l'app ou ce workflow, et manuellement
 # (onglet Actions -> Build Android APK -> Run workflow).
 
@@ -36,14 +36,26 @@ jobs:
         run: |
           cd android-app
           mkdir -p www
-          cp ../index.html   www/ 2>/dev/null || true
-          cp ../sw.js        www/ 2>/dev/null || true
+          cp ../index.html    www/ 2>/dev/null || true
+          cp ../sw.js         www/ 2>/dev/null || true
           cp ../manifest.json www/ 2>/dev/null || true
-          cp ../*.png        www/ 2>/dev/null || true
+          cp ../*.png         www/ 2>/dev/null || true
           echo "Contenu de www/ :" && ls -1 www/
 
       - name: Installer les dépendances Capacitor
         run: cd android-app && npm install
+
+      - name: Fabriquer l'adaptateur Bluetooth natif
+        run: |
+          cd android-app
+          npx esbuild ble-shim.src.js --bundle --format=iife --outfile=www/ble-shim.js
+          echo "ble-shim.js généré :" && ls -l www/ble-shim.js
+
+      - name: Injecter l'adaptateur dans l'app native
+        run: |
+          cd android-app
+          sed -i 's#<body>#<body>\n<script src="ble-shim.js"></script>#' www/index.html
+          echo "Vérif injection :" && grep -n "ble-shim.js" www/index.html || (echo "ECHEC injection" && exit 1)
 
       - name: Générer le projet Android
         run: cd android-app && npx cap add android
