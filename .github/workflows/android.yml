@@ -54,7 +54,8 @@ jobs:
       - name: Injecter l'adaptateur dans l'app native
         run: |
           cd android-app
-          sed -i 's#<body>#<body>\n<script src="ble-shim.js"></script>#' www/index.html
+          TAG="<script src=\"ble-shim.js?b=${GITHUB_RUN_NUMBER}\"></script>"
+          sed -i "s#<body>#<body>\n${TAG}#" www/index.html
           echo "Vérif injection :" && grep -n "ble-shim.js" www/index.html || (echo "ECHEC injection" && exit 1)
 
       - name: Générer le projet Android
