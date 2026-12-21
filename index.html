@@ -1593,7 +1593,9 @@ function chgUpdateTrend(modPct, motPct){
   if(modPct!=null){ if(chgPrevMod!=null && modPct>chgPrevMod) rose=true; chgPrevMod=modPct; }
   if(rose) chgRiseAt=Date.now();
 }
-function chgIsCharging(flag, sByte){ return (sByte>0) || flag===1 || (chgRiseAt>0 && (Date.now()-chgRiseAt < 180000)); }
+// Charge = état matériel du vélo uniquement. La tendance % donnait des faux positifs
+// (le % remonte au repos quand le moteur n'est plus sollicité) → on ne l'utilise plus.
+function chgIsCharging(flag, sByte){ return (sByte>0) || flag===1; }
 async function readCharge(){
   try{
     const sr=await readChar(C.MOTOR_BATTERY_STATE); const sByte=sr.dec?sr.dec[0]:0;
@@ -2538,7 +2540,7 @@ $("btnBmsPf").onclick=()=>{
     $("btnConnect").disabled=true;
     log("Web Bluetooth non disponible dans ce contexte.","err");
   } else {
-    log("Funmoov v113 prêt. Allume ton vélo et clique « Connecter ».","ok");
+    log("Funmoov v114 prêt. Allume ton vélo et clique « Connecter ».","ok");
   }
   if(!navigator.serial){
     $("btnBmsConnect").disabled=true;
