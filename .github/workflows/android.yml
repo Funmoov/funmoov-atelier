@@ -61,6 +61,12 @@ jobs:
       - name: Générer le projet Android
         run: cd android-app && npx cap add android
 
+      - name: Ajouter la permission caméra (scan QR)
+        run: |
+          MF=android-app/android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.CAMERA' "$MF" || sed -i 's#</manifest>#    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-feature android:name="android.hardware.camera" android:required="false" />\n</manifest>#' "$MF"
+          echo "AndroidManifest :" && cat "$MF"
+
       - name: Générer les icônes Funmoov (logo)
         run: cd android-app && npx @capacitor/assets generate --android
 
