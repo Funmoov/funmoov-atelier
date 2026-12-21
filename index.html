@@ -2080,27 +2080,35 @@ function makeQrDataUrl(text){
   }
   return null;
 }
-function fmShowCode(code, payload){
+function fmShowCode(code, payload, why){
   var en=fmLang()==='en';
   var ov=document.createElement("div"); ov.className="confirm-ov";
   var box=document.createElement("div"); box.className="confirm-box";
-  var m=document.createElement("div"); m.className="confirm-msg"; m.textContent=en?"Give this code to your workshop (valid 48 h):":"Donne ce code à ton atelier (valable 48 h) :";
-  var c=document.createElement("div"); c.textContent=code; c.setAttribute("style","font:800 42px/1.1 system-ui,sans-serif;letter-spacing:10px;text-align:center;margin:14px 0;color:#e9eff5");
-  box.appendChild(m); box.appendChild(c);
+  var m=document.createElement("div"); m.className="confirm-msg";
+  if(code){
+    m.textContent=en?"Give this code to your workshop (valid 48 h):":"Donne ce code à ton atelier (valable 48 h) :";
+    var c=document.createElement("div"); c.textContent=code; c.setAttribute("style","font:800 42px/1.1 system-ui,sans-serif;letter-spacing:10px;text-align:center;margin:14px 0;color:#e9eff5");
+    box.appendChild(m); box.appendChild(c);
+  } else {
+    m.textContent=en?"Show this QR to your workshop so they can scan it:":"Montre ce QR à ton atelier pour qu'il le scanne :";
+    box.appendChild(m);
+    if(why){ var w=document.createElement("div"); w.textContent=(en?"(code unavailable: ":"(code indisponible : ")+why+")"; w.setAttribute("style","text-align:center;color:var(--dim);font:500 11px system-ui;margin:-8px 0 10px;word-break:break-word"); box.appendChild(w); }
+  }
   // QR (scan direct, hors-ligne) du trousseau du vélo
   var qurl = payload ? makeQrDataUrl(JSON.stringify(payload)) : null;
   if(qurl){
-    var sep=document.createElement("div"); sep.textContent=en?"or scan this QR:":"ou scanne ce QR :"; sep.setAttribute("style","text-align:center;color:var(--dim);font:500 12px system-ui;margin:4px 0 8px");
+    var sep=document.createElement("div"); sep.textContent=code?(en?"or scan this QR:":"ou scanne ce QR :"):""; sep.setAttribute("style","text-align:center;color:var(--dim);font:500 12px system-ui;margin:4px 0 8px");
     var img=document.createElement("img"); img.src=qurl; img.setAttribute("style","display:block;width:190px;height:190px;margin:0 auto 6px;background:#fff;border-radius:10px;padding:8px");
     box.appendChild(sep); box.appendChild(img);
   }
   var bl=document.createElement("div"); bl.className="confirm-btns";
-  var cp=document.createElement("button"); cp.textContent=en?"Copy the code":"Copier le code";
+  var cp=document.createElement("button"); cp.textContent=code?(en?"Copy the code":"Copier le code"):(en?"Copy the info":"Copier les infos");
   var cl=document.createElement("button"); cl.className="danger"; cl.textContent=en?"Close":"Fermer";
   bl.appendChild(cp); bl.appendChild(cl); box.appendChild(bl); ov.appendChild(box); document.body.appendChild(ov);
   var close=function(){ try{ov.remove();}catch(_){ ov.parentNode&&ov.parentNode.removeChild(ov);} };
   cl.onclick=close; ov.onclick=function(e){ if(e.target===ov) close(); };
-  cp.onclick=function(){ try{ navigator.clipboard.writeText(code); cp.textContent=en?"Copied ✓":"Copié ✓"; }catch(_){} };
+  cp.onclick=function(){ try{ navigator.clipboard.writeText(code||JSON.stringify(payload)); cp.textContent=en?"Copied ✓":"Copié ✓"; }catch(_){} };
+  return !!(code||qurl);
 }
 async function shareBikeWithAtelier(){
   var en=fmLang()==='en';
@@ -2114,7 +2122,9 @@ async function shareBikeWithAtelier(){
     if(r.ok && j && j.code){ fmShowCode(j.code, payload); return; }
     throw new Error((j&&j.error)||("HTTP "+r.status));
   }catch(e){
-    // repli : partage manuel du texte si le relais est injoignable
+    // repli 1 : QR hors-ligne (pas besoin du relais)
+    if(makeQrDataUrl(JSON.stringify(payload))){ fmShowCode(null, payload, (e&&e.message)||String(e)); return; }
+    // repli 2 : partage manuel du texte
     var json=JSON.stringify(payload);
     var msg=(en?"My VanMoof bike access for Funmoov Atelier:\n\n":"Accès de mon vélo VanMoof pour Funmoov Atelier :\n\n")+json+(en?"\n\n→ In Funmoov Atelier: « Add bikes » → « Import », paste this text.":"\n\n→ Dans Funmoov Atelier : « Ajouter vélos » → « Importer », colle ce texte.");
     try{ if(navigator.share){ await navigator.share({title:"Mon vélo VanMoof — Funmoov",text:msg}); return; } }catch(_){ return; }
@@ -2619,7 +2629,7 @@ $("btnBmsPf").onclick=()=>{
     $("btnConnect").disabled=true;
     log("Web Bluetooth non disponible dans ce contexte.","err");
   } else {
-    log("Funmoov v118 prêt. Allume ton vélo et clique « Connecter ».","ok");
+    log("Funmoov v120 prêt. Allume ton vélo et clique « Connecter ».","ok");
   }
   if(!navigator.serial){
     $("btnBmsConnect").disabled=true;
