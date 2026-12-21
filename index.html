@@ -1279,6 +1279,28 @@
     <div class="hint">Lit les erreurs en continu (toutes les 2 s) pour attraper les défauts intermittents, comme l'erreur 44 de l'e-shifter.</div>
   </div>
 
+  <!-- REDEMARRAGE SYSTEME (atelier) -->
+  <div class="card" id="sysRestartCard">
+    <h2><span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5 a8 8 0 1 0 -2.2 5.4"/><polyline points="20 4.5 20 11.5 13.5 11.5"/></svg></span> Redémarrage système <span class="exp-tag">ATELIER · À TESTER</span></h2>
+    <div class="grid">
+      <div class="tile"><div class="k">Mode module</div><div class="v na" id="tModMode">—</div></div>
+      <div class="tile"><div class="k">État module</div><div class="v na" id="tModState">—</div></div>
+    </div>
+    <div class="btns" style="margin-top:14px">
+      <button id="btnModRead" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5 a8 8 0 1 0 -2.2 5.4"/><polyline points="20 4.5 20 11.5 13.5 11.5"/></svg> Lire l'état module</button>
+    </div>
+    <div class="row" style="align-items:center;margin-top:12px">
+      <div class="field" style="flex:0 0 168px"><select id="restartMode">
+        <option value="1">Éteindre (OFF · 1)</option>
+        <option value="3">Veille (STANDBY · 3)</option>
+        <option value="2">Expédition (SHIPPING · 2)</option>
+        <option value="7">Sommeil (SLEEPING · 7)</option>
+      </select></div>
+      <button class="danger" id="btnSysRestart" disabled><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 v8"/><path d="M18.4 6.6 a8 8 0 1 1 -12.8 0"/></svg> Envoyer</button>
+    </div>
+    <div class="hint">Le vélo s'éteint après l'envoi — <b>réveil = bouton physique sur le cadre</b>. Pour reproduire le « System Restart » de l'app VanMoof, commence par <b>Éteindre (OFF · 1)</b>. Clique d'abord <b>« Lire l'état module »</b> pour noter l'état de départ, envoie, réveille le vélo au bouton, puis relis l'état pour vérifier que tout est revenu normal.</div>
+  </div>
+
   </div>
   <div class="page" id="page-bms" hidden>
   <!-- BMS -->
@@ -1408,7 +1430,7 @@ const C = {
   MOTOR_BATTERY_LEVEL:["bikeinfo","6acc5541"], MOTOR_BATTERY_STATE:["bikeinfo","6acc5542"],
   MODULE_BATTERY_LEVEL:["bikeinfo","6acc5543"], MODULE_BATTERY_STATE:["bikeinfo","6acc5544"],
   BIKE_FW:["bikeinfo","6acc554a"], BLE_FW:["bikeinfo","6acc554b"], CTRL_FW:["bikeinfo","6acc554c"], FRAME_NUMBER:["bikeinfo","6acc5552"],
-  MODULE_STATE:["bikestate","6acc5562"], ERRORS:["bikestate","6acc5563"],
+  MODULE_MODE:["bikestate","6acc5561"], MODULE_STATE:["bikestate","6acc5562"], ERRORS:["bikestate","6acc5563"],
   PLAY_SOUND:["sound","6acc5571"], SOUND_VOLUME:["sound","6acc5572"], BELL_SOUND:["sound","6acc5574"],
   LIGHT_MODE:["light","6acc5581"]
 };
@@ -1426,7 +1448,7 @@ function log(msg,cls="info"){
 const hex = bytes => Array.from(bytes).map(b=>b.toString(16).padStart(2,"0")).join("");
 function setStatus(txt,state){ $("statusTxt").textContent=txt; const d=$("dot"); d.className="dot"+(state?" "+state:""); }
 function setCtrl(on){
-  ["btnRead","btnFull","btnDiscover","btnRecord","btnUnlock","btnLock","btnSound","btnSoundNext","btnSetBell","btnReadCode","btnWriteCode","btnMonitor","btnHeroUnlock","btnLightAuto","btnLightOn","btnLightOff","btnGearRead","btnGearLive","btnAlarmOff","btnAlarmOn","btnAlarmRead","btnChgWatch","btnChgProbe","btnHeroRide"].forEach(i=>$(i).disabled=!on);
+  ["btnRead","btnFull","btnDiscover","btnRecord","btnUnlock","btnLock","btnSound","btnSoundNext","btnSetBell","btnReadCode","btnWriteCode","btnMonitor","btnHeroUnlock","btnLightAuto","btnLightOn","btnLightOff","btnGearRead","btnGearLive","btnAlarmOff","btnAlarmOn","btnAlarmRead","btnChgWatch","btnChgProbe","btnHeroRide","btnModRead","btnSysRestart"].forEach(i=>$(i).disabled=!on);
   if(on){ startChgPoll(); }
   else { stopGearLive(); showGear(null); stopChgPoll(); stopChgProbe(); setHeroCharging(false); closeRide(); }
   document.querySelectorAll(".segbtn,.soundbtn,.regionbtn").forEach(b=>b.disabled=!on);
@@ -2061,6 +2083,7 @@ if($("btnShareBike")) $("btnShareBike").onclick=shareBikeWithAtelier;
   var hideEl=function(el){ if(el){ el.hidden=true; el.style.display="none"; } };
   document.querySelectorAll('.navbtn[data-page="bms"], .navbtn[data-page="journal"]').forEach(hideEl);
   ["btnRecord","btnFull","btnDiscover"].forEach(function(id){ hideEl($(id)); });
+  hideEl($("sysRestartCard"));
   var sb=$("btnShareBike"); if(sb){ sb.hidden=false; sb.style.display=""; }
 })();
 $("btnRideExit").onclick=()=>closeRide();
@@ -2234,6 +2257,32 @@ $("btnMonitor").onclick=()=>{
     log("Surveillance des erreurs activée (toutes les 2 s).","ok");
     pollErrors();
   }
+};
+
+// ---- Redémarrage système (atelier) ----
+const MOD_MODE_LBL={0:"Allumé (ON · 0)",1:"Éteint (OFF · 1)",2:"Expédition (2)",3:"Veille (STANDBY · 3)",4:"Alarme 1 (4)",5:"Alarme 2 (5)",6:"Alarme 3 (6)",7:"Sommeil (SLEEPING · 7)",8:"Tracking ON (8)",9:"Tracking OFF (9)"};
+async function readModule(){
+  if(!authed){ log("Authentifie-toi d'abord.","warn"); return; }
+  try{
+    const m=await readChar(C.MODULE_MODE); const mv=(m.dec||m.raw)[0];
+    $("tModMode").textContent=MOD_MODE_LBL[mv]||("inconnu ("+mv+")"); $("tModMode").classList.remove("na");
+    log("MODULE_MODE → "+mv+" ["+(MOD_MODE_LBL[mv]||"?")+"] brut="+hex(m.raw),"rx");
+  }catch(e){ $("tModMode").textContent="—"; log("Lecture MODULE_MODE impossible: "+e.message,"err"); }
+  try{
+    const s=await readChar(C.MODULE_STATE); const sv=(s.dec||s.raw)[0];
+    $("tModState").textContent=sv; $("tModState").classList.remove("na");
+    log("MODULE_STATE → "+sv+" brut="+hex(s.raw),"rx");
+  }catch(e){ $("tModState").textContent="—"; log("Lecture MODULE_STATE impossible: "+e.message,"err"); }
+}
+$("btnModRead").onclick=()=>doCmd(readModule);
+$("btnSysRestart").onclick=()=>{
+  if(!authed){ log("Authentifie-toi d'abord.","warn"); return; }
+  const v=parseInt($("restartMode").value); const lbl=MOD_MODE_LBL[v]||("mode "+v);
+  askConfirm("Redémarrage système : écrire « "+lbl+" » sur le module.\n\nLe vélo va s'éteindre. Réveil = bouton physique sur le cadre. Continuer ?",
+    ()=>doCmd(async()=>{
+      await writeEncrypted(C.MODULE_MODE,[v],"Redémarrage système ("+lbl+")");
+      log("Redémarrage envoyé. Appuie sur le bouton du cadre pour réveiller le vélo, puis « Lire l'état module ».","ok");
+    }), "Envoyer");
 };
 function goToPage(p){
   document.querySelectorAll(".page").forEach(pg=>pg.hidden=(pg.id!=="page-"+p));
@@ -2489,7 +2538,7 @@ $("btnBmsPf").onclick=()=>{
     $("btnConnect").disabled=true;
     log("Web Bluetooth non disponible dans ce contexte.","err");
   } else {
-    log("Funmoov v111 prêt. Allume ton vélo et clique « Connecter ».","ok");
+    log("Funmoov v112 prêt. Allume ton vélo et clique « Connecter ».","ok");
   }
   if(!navigator.serial){
     $("btnBmsConnect").disabled=true;
