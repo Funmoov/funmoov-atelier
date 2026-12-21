@@ -2280,7 +2280,7 @@ $("btnSysRestart").onclick=()=>{
   const v=parseInt($("restartMode").value); const lbl=MOD_MODE_LBL[v]||("mode "+v);
   askConfirm("Redémarrage système : écrire « "+lbl+" » sur le module.\n\nLe vélo va s'éteindre. Réveil = bouton physique sur le cadre. Continuer ?",
     ()=>doCmd(async()=>{
-      await writeEncrypted(C.MODULE_MODE,[v],"Redémarrage système ("+lbl+")");
+      await writeEncrypted(C.MODULE_STATE,[v],"Redémarrage système ("+lbl+") → MODULE_STATE 5562");
       log("Redémarrage envoyé. Appuie sur le bouton du cadre pour réveiller le vélo, puis « Lire l'état module ».","ok");
     }), "Envoyer");
 };
@@ -2538,7 +2538,7 @@ $("btnBmsPf").onclick=()=>{
     $("btnConnect").disabled=true;
     log("Web Bluetooth non disponible dans ce contexte.","err");
   } else {
-    log("Funmoov v112 prêt. Allume ton vélo et clique « Connecter ».","ok");
+    log("Funmoov v113 prêt. Allume ton vélo et clique « Connecter ».","ok");
   }
   if(!navigator.serial){
     $("btnBmsConnect").disabled=true;
