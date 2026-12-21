@@ -1986,21 +1986,22 @@ function parseKeysText(txt){
   bikes.forEach((b,i)=>{ if(!b.name) b.name="Vélo "+(i+1); });
   return dedupe(bikes);
 }
-function importBikes(found){
+function importBikes(found, shared){
   const a=getBikes(); let added=0, updated=0;
   found.forEach(f=>{
     const i=a.findIndex(x=>x.key===f.key);
     if(i>=0){ a[i].name=f.name; a[i].ukid=f.ukid;
-      ["model","frame","mac","backup"].forEach(p=>{ if(f[p]) a[i][p]=f[p]; }); updated++; }
-    else { a.push(f); added++; }
+      ["model","frame","mac","backup"].forEach(p=>{ if(f[p]) a[i][p]=f[p]; });
+      if(shared) a[i].shared=true; updated++; }
+    else { if(shared) f.shared=true; a.push(f); added++; }
   });
   saveBikes(a); refreshBikeSel(); renderGarage();
   return {added,updated,total:found.length};
 }
-function doImport(txt){
+function doImport(txt, shared){
   const found=parseKeysText(txt);
   if(!found.length){ log("Aucune clé (32 hex) trouvée. Colle le résultat du script ou le JSON VanMoof.","warn"); return; }
-  const r=importBikes(found);
+  const r=importBikes(found, shared);
   log("Import ✓ : "+r.added+" ajouté(s), "+r.updated+" mis à jour ("+r.total+" vélo(s) lu(s)).","ok");
 }
 // ---------- Extraction directe des clés via le relais Vercel ----------
@@ -2109,7 +2110,7 @@ if($("btnRecvCode")) $("btnRecvCode").onclick=async function(){
     var r=await fetch(getPartageEndpoint()+"?code="+code,{method:"GET"});
     var j=await r.json().catch(function(){return null;});
     if(!r.ok || !j){ if(st) st.textContent=(j&&j.error)||("Erreur "+r.status); return; }
-    doImport(JSON.stringify(j));
+    doImport(JSON.stringify(j), true);
     if(st) st.textContent=en?"Bike received ✓ — see the garage.":"Vélo reçu ✓ — voir le garage.";
     $("recvCode").value="";
   }catch(e){ if(st) st.textContent=(en?"Relay unreachable: ":"Relais injoignable : ")+e.message; }
@@ -2325,8 +2326,12 @@ function renderGarage(){
   a.forEach(b=>{
     const keyTxt = b.key ? esc(b.key.slice(0,6))+"… <span style='color:var(--dim)'>(id "+esc(b.ukid)+")</span>" : "—";
     const c=document.createElement("div"); c.className="gcard";
+    const _en=(typeof fmLang==="function"&&fmLang()==="en");
+    const badge = b.shared
+      ? '<span style="display:inline-block;margin-left:8px;font:700 10px/1 system-ui,sans-serif;letter-spacing:.5px;color:#f0b64a;background:rgba(240,182,74,.14);border:1px solid rgba(240,182,74,.4);border-radius:999px;padding:3px 8px;vertical-align:middle">'+(_en?"SHARED (CUSTOMER)":"PARTAGÉ (CLIENT)")+'</span>'
+      : '<span style="display:inline-block;margin-left:8px;font:700 10px/1 system-ui,sans-serif;letter-spacing:.5px;color:#6fcaa0;background:rgba(111,202,160,.12);border:1px solid rgba(111,202,160,.38);border-radius:999px;padding:3px 8px;vertical-align:middle">'+(_en?"MY BIKE":"MON VÉLO")+'</span>';
     c.innerHTML =
-      '<div class="gname">'+esc(b.name)+'</div>'+
+      '<div class="gname">'+esc(b.name)+badge+'</div>'+
       '<div class="gkv"><span>Modèle</span><b>'+esc(b.model||"—")+'</b></div>'+
       '<div class="gkv"><span>N° de cadre</span><b>'+esc(b.frame||"—")+'</b></div>'+
       '<div class="gkv"><span>Adresse MAC</span><b class="mono">'+esc(b.mac||"—")+'</b></div>'+
@@ -2561,7 +2566,7 @@ $("btnBmsPf").onclick=()=>{
     $("btnConnect").disabled=true;
     log("Web Bluetooth non disponible dans ce contexte.","err");
   } else {
-    log("Funmoov v116 prêt. Allume ton vélo et clique « Connecter ».","ok");
+    log("Funmoov v117 prêt. Allume ton vélo et clique « Connecter ».","ok");
   }
   if(!navigator.serial){
     $("btnBmsConnect").disabled=true;
