@@ -2153,26 +2153,66 @@ function handleScanned(raw){
   try{ var j=JSON.parse(raw); if(j&&j.data&&Array.isArray(j.data.bikeDetails)&&j.data.bikeDetails.length){ doImport(raw,true); if(st) st.textContent=en?"Bike received ✓ — see the garage.":"Vélo reçu ✓ — voir le garage."; return; } }catch(_){}
   if(st) st.textContent=en?"Unrecognized QR.":"QR non reconnu.";
 }
+function fmCamScore(label){
+  var l=(label||"").toLowerCase(), s=0;
+  if(/back|rear|arri[eè]re|environment/.test(l)) s+=100;
+  if(/front|avant|user|selfie/.test(l)) s-=100;
+  if(/ultra|wide|grand|tele|zoom|depth|macro/.test(l)) s-=30;
+  var m=l.match(/camera2?\s*(\d+)/); if(m) s-=parseInt(m[1],10);
+  return s;
+}
+async function fmListCams(){
+  try{ var d=await navigator.mediaDevices.enumerateDevices(); return d.filter(function(x){return x.kind==="videoinput";}); }catch(_){ return []; }
+}
+async function fmOpenCam(deviceId){
+  var v={width:{ideal:1920},height:{ideal:1080}};
+  if(deviceId) v.deviceId={exact:deviceId}; else v.facingMode={ideal:"environment"};
+  var st=await navigator.mediaDevices.getUserMedia({video:v});
+  try{ var t=st.getVideoTracks()[0], c=t.getCapabilities?t.getCapabilities():{};
+    if(c.focusMode&&c.focusMode.indexOf("continuous")>=0) await t.applyConstraints({advanced:[{focusMode:"continuous"}]});
+  }catch(_){}
+  return st;
+}
 async function startQrScan(){
   var en=fmLang()==='en', st=$("recvStatus");
   if(!("BarcodeDetector" in window)){ if(st) st.textContent=en?"QR scan not supported here — use the 6-digit code.":"Scan QR non supporté ici — utilise le code à 6 chiffres."; return; }
   var det; try{ det=new window.BarcodeDetector({formats:["qr_code"]}); }catch(_){ if(st) st.textContent=en?"QR scan unavailable.":"Scan QR indisponible."; return; }
-  var stream;
-  try{ stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}}); }
-  catch(e){ if(st) st.textContent=(en?"Camera refused: ":"Caméra refusée : ")+(e.message||e.name); return; }
+  var stream, cams=[], idx=0, saved=null;
+  try{ saved=localStorage.getItem("fm_cam"); }catch(_){}
+  try{
+    stream=await fmOpenCam(null);                 // 1) autorisation (donne accès aux noms des caméras)
+    cams=await fmListCams();
+    cams.sort(function(a,b){ return fmCamScore(b.label)-fmCamScore(a.label); });
+    if(saved){ var si=cams.findIndex(function(c){return c.deviceId===saved;}); if(si>=0) idx=si; }
+    var want=cams[idx]&&cams[idx].deviceId;
+    var cur=stream.getVideoTracks()[0].getSettings().deviceId;
+    if(want && want!==cur){ stream.getTracks().forEach(function(t){t.stop();}); stream=await fmOpenCam(want); }  // 2) caméra principale
+  }catch(e){ if(st) st.textContent=(en?"Camera refused: ":"Caméra refusée : ")+(e.message||e.name); return; }
   var ov=document.createElement("div"); ov.setAttribute("style","position:fixed;inset:0;z-index:1000000;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px");
-  var vid=document.createElement("video"); vid.setAttribute("playsinline",""); vid.muted=true; vid.srcObject=stream; vid.setAttribute("style","max-width:94%;max-height:76%;border-radius:12px");
+  var vid=document.createElement("video"); vid.setAttribute("playsinline",""); vid.muted=true; vid.srcObject=stream; vid.setAttribute("style","max-width:94%;max-height:70%;border-radius:12px");
   var cap=document.createElement("div"); cap.textContent=en?"Point at the customer's QR":"Vise le QR du client"; cap.setAttribute("style","color:#fff;font:600 15px system-ui,sans-serif;text-align:center;padding:0 16px");
+  var camLbl=document.createElement("div"); camLbl.setAttribute("style","color:#9aa8b6;font:500 11px system-ui,sans-serif;text-align:center");
+  var row=document.createElement("div"); row.setAttribute("style","display:flex;gap:10px");
+  var sw=document.createElement("button"); sw.textContent=en?"Switch camera":"Changer de caméra";
   var cancel=document.createElement("button"); cancel.className="danger"; cancel.textContent=en?"Cancel":"Annuler";
-  ov.appendChild(cap); ov.appendChild(vid); ov.appendChild(cancel); document.body.appendChild(ov);
+  row.appendChild(sw); row.appendChild(cancel);
+  ov.appendChild(cap); ov.appendChild(vid); ov.appendChild(camLbl); ov.appendChild(row); document.body.appendChild(ov);
+  function showLbl(){ var c=cams[idx]; camLbl.textContent=c?((en?"Camera ":"Caméra ")+(idx+1)+"/"+cams.length+(c.label?" · "+c.label:"")):""; }
+  showLbl(); if(cams.length<2) sw.style.display="none";
   var running=true;
   function stop(){ running=false; try{ stream.getTracks().forEach(function(t){t.stop();}); }catch(_){} try{ ov.remove(); }catch(_){} }
   cancel.onclick=stop;
+  sw.onclick=async function(){
+    if(cams.length<2) return;
+    idx=(idx+1)%cams.length;
+    try{ stream.getTracks().forEach(function(t){t.stop();}); stream=await fmOpenCam(cams[idx].deviceId); vid.srcObject=stream; await vid.play().catch(function(){}); try{ localStorage.setItem("fm_cam",cams[idx].deviceId); }catch(_){} showLbl(); }
+    catch(e){ camLbl.textContent=(en?"Camera error: ":"Erreur caméra : ")+(e.message||e.name); }
+  };
   try{ await vid.play(); }catch(_){}
   async function tick(){
     if(!running) return;
-    try{ var codes=await det.detect(vid); if(codes&&codes.length){ var raw=codes[0].rawValue||""; stop(); handleScanned(raw); return; } }catch(_){}
-    if(running) requestAnimationFrame(tick);
+    try{ if(vid.readyState>=2){ var codes=await det.detect(vid); if(codes&&codes.length){ var raw=codes[0].rawValue||""; try{ localStorage.setItem("fm_cam",cams[idx]&&cams[idx].deviceId||""); }catch(_){} stop(); handleScanned(raw); return; } } }catch(_){}
+    if(running) setTimeout(function(){ requestAnimationFrame(tick); }, 120);
   }
   requestAnimationFrame(tick);
 }
@@ -2629,7 +2669,7 @@ $("btnBmsPf").onclick=()=>{
     $("btnConnect").disabled=true;
     log("Web Bluetooth non disponible dans ce contexte.","err");
   } else {
-    log("Funmoov v120 prêt. Allume ton vélo et clique « Connecter ».","ok");
+    log("Funmoov v121 prêt. Allume ton vélo et clique « Connecter ».","ok");
   }
   if(!navigator.serial){
     $("btnBmsConnect").disabled=true;
