@@ -1,4 +1,4 @@
-const CACHE = 'funmoov-v45';
+const CACHE = 'funmoov-v46';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192_3.png', './icon-512_3.png'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)).catch(()=>{}));
