@@ -1383,6 +1383,33 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
       <button id="btnFwSendCmd" disabled>Envoyer</button>
     </div>
   </div>
+
+  <!-- LECTURE DES CLÉS PAR UART (console série : dump keys) -->
+  <div class="card" id="keyUartCard">
+    <h2><span class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="M11 12 L20 3"/><path d="M17 6 l2 2"/><path d="M14 9 l2 2"/></svg></span> Clés par UART <span class="exp-tag">ATELIER</span></h2>
+    <div class="hint">Récupère les clés du vélo via la console série (même câble que le firmware). Utilise la connexion de la carte Firmware ci-dessus. Séquence console : <code>st</code> → login → <code>bledebug</code> → <code>dump keys</code>. L'app détecte et importe automatiquement les lignes <code>Key 0x00</code>.</div>
+    <div class="row" style="margin-top:12px;align-items:center">
+      <div class="field" style="flex:1 1 200px"><input id="keyPass" type="password" placeholder="mot de passe debug (Login:)"></div>
+      <label class="hint" style="margin:0;display:flex;align-items:center;gap:6px"><input type="checkbox" id="keyRemember" style="width:auto"> retenir sur ce PC</label>
+    </div>
+    <div class="row" style="margin-top:8px;align-items:center">
+      <div class="field" style="flex:1 1 150px"><input id="keyMac" placeholder="MAC du vélo (optionnel)"></div>
+      <button id="btnKeyDeriv">→ mot de passe dérivé du MAC</button>
+    </div>
+    <div class="btns" style="margin-top:12px">
+      <button id="btnKeySt" disabled>st</button>
+      <button id="btnKeyLogin" disabled>Login</button>
+      <button id="btnKeyBle" disabled>bledebug</button>
+      <button class="primary" id="btnKeyDump" disabled>dump keys</button>
+      <button id="btnKeySeq" disabled>Séquence auto</button>
+    </div>
+    <div id="keyStatus" class="hint" style="margin-top:8px"></div>
+    <div id="keyFound" class="card" style="display:none;margin-top:10px;background:#0b1520">
+      <div class="gkv"><span>Clé (Key 0x00)</span><b class="mono" id="keyFoundKey">—</b></div>
+      <div class="gkv"><span>user_key_id</span><b id="keyFoundId">—</b></div>
+      <div class="btns" style="margin-top:10px"><button class="primary" id="btnKeyImport">Importer dans le garage</button></div>
+    </div>
+  </div>
   </div>
   <div class="page" id="page-code" hidden>
   <!-- ALARME ANTIVOL -->
@@ -2526,7 +2553,7 @@ async function fwReadLoop(){
           if(fwProto){ for(const b of value) fwRx.push(b); }
           const t=dec.decode(value,{stream:true});
           fwTextBuf=(fwTextBuf+t).slice(-4000);
-          if(!fwProto) fwTermAppend(t.replace(/\r/g,""));
+          if(!fwProto){ fwTermAppend(t.replace(/\r/g,"")); if(typeof keyScan==="function") keyScan(); }
           fwWake();
         }
       }
@@ -2551,7 +2578,7 @@ function fwWaitText(re, ms){ return new Promise(res=>{ const t0=Date.now(); cons
 async function fwWrite(bytes){ const w=fwPort.writable.getWriter(); try{ await w.write(bytes instanceof Uint8Array?bytes:new Uint8Array(bytes)); } finally{ w.releaseLock(); } }
 async function fwSend(cmd){ fwTermAppend("> "+cmd+"\n"); await fwWrite(new TextEncoder().encode(cmd+"\r")); }
 function fwUi(on){
-  ["btnFwEsc","btnFwErase","btnFwUpload","btnFwSendCmd"].forEach(i=>{ if($(i)) $(i).disabled=!on; });
+  ["btnFwEsc","btnFwErase","btnFwUpload","btnFwSendCmd","btnKeySt","btnKeyLogin","btnKeyBle","btnKeyDump","btnKeySeq"].forEach(i=>{ if($(i)) $(i).disabled=!on; });
   const b=$("btnFwConnect"); if(b) b.textContent= on?"Déconnecter l'UART":"Connecter l'UART (115200)";
 }
 async function fwConnect(){
@@ -2649,6 +2676,64 @@ $("btnFwUpload").onclick=()=>{ const f=$("fwFile").files&&$("fwFile").files[0]; 
 $("btnFwSendCmd").onclick=async()=>{ const c=($("fwCmd").value||"").trim(); if(!c) return; await fwSend(c); $("fwCmd").value=""; };
 $("fwCmd").addEventListener("keydown",e=>{ if(e.key==="Enter") $("btnFwSendCmd").click(); });
 if(!navigator.serial){ $("btnFwConnect").disabled=true; fwSetStatus("Web Serial indisponible ici : utilise Chrome sur ordinateur (ou Android avec câble OTG)."); }
+
+// ---------- Lecture des clés par UART (console série : dump keys) ----------
+let keyPending=null, keyLastSeen="";
+function keyStatus(t,kind){ const s=$("keyStatus"); if(!s) return; s.textContent=t||""; s.style.color= kind==="ok"?"#6fcaa0": kind==="err"?"#ff7b7b": kind==="warn"?"#f0b64a":""; }
+function keyUi(on){ ["btnKeySt","btnKeyLogin","btnKeyBle","btnKeyDump","btnKeySeq"].forEach(i=>{ if($(i)) $(i).disabled=!on; }); }
+// Parse les lignes « Key 0x00: UKEY <32hex> <8hex id> ... » d'un dump keys
+function keysFromDump(txt){
+  const out={}; const re=/Key\s+0x([0-9a-fA-F]{2})\s*:\s*\w+\s+([0-9a-fA-F]{32})\s+([0-9a-fA-F]{8})/g; let m;
+  while((m=re.exec(txt))){ out[m[1].toLowerCase()]={ key:m[2].toLowerCase(), id:parseInt(m[3],16) }; }
+  return out;
+}
+function keyScan(){
+  if(typeof fwTextBuf==="undefined") return;
+  const k=keysFromDump(fwTextBuf)["00"];
+  if(k && /^[0-9a-f]{32}$/.test(k.key) && k.key!==keyLastSeen){
+    keyLastSeen=k.key; keyPending={ key:k.key, ukid:(k.id===2?2:(k.id||1)) };
+    $("keyFoundKey").textContent=k.key.slice(0,6)+"…"+k.key.slice(-4);
+    $("keyFoundId").textContent=keyPending.ukid;
+    $("keyFound").style.display=""; keyStatus("Clé détectée ✓ — vérifie puis importe.","ok");
+  }
+}
+function keyLoadRemembered(){ try{ const p=localStorage.getItem("fm_dbg_pass"); if(p){ $("keyPass").value=p; $("keyRemember").checked=true; } }catch(_){} }
+keyLoadRemembered();
+async function keyEnsure(){ if(typeof fwPort!=="undefined" && fwPort) return true; if(typeof fwConnect==="function"){ await fwConnect(); return !!(typeof fwPort!=="undefined" && fwPort); } return false; }
+async function keySend(cmd){ if(!await keyEnsure()){ keyStatus("Connecte d'abord l'UART (carte Firmware).","warn"); return false; } await fwSend(cmd); return true; }
+if($("btnKeySt")) $("btnKeySt").onclick=()=>keySend("st");
+if($("btnKeyBle")) $("btnKeyBle").onclick=()=>keySend("bledebug");
+if($("btnKeyDump")) $("btnKeyDump").onclick=()=>{ keyLastSeen=""; $("keyFound").style.display="none"; keyStatus("Envoi de « dump keys »…"); keySend("dump keys"); };
+if($("btnKeyLogin")) $("btnKeyLogin").onclick=async()=>{
+  const p=$("keyPass").value||""; if(!p){ keyStatus("Saisis le mot de passe debug.","warn"); return; }
+  try{ if($("keyRemember").checked) localStorage.setItem("fm_dbg_pass",p); else localStorage.removeItem("fm_dbg_pass"); }catch(_){}
+  if(await keySend(p)) keyStatus("Login envoyé.");
+};
+if($("btnKeyDeriv")) $("btnKeyDeriv").onclick=()=>{
+  const mac=($("keyMac").value||"").replace(/[^0-9a-fA-F]/g,"");
+  if(mac.length<6){ keyStatus("Entre le MAC du vélo pour dériver le mot de passe.","warn"); return; }
+  $("keyPass").value=mac.slice(-6).toUpperCase()+"DeBug";
+  keyStatus("Mot de passe dérivé rempli (à vérifier avant d'envoyer).","warn");
+};
+if($("btnKeySeq")) $("btnKeySeq").onclick=async()=>{
+  if(!await keyEnsure()){ keyStatus("Connecte d'abord l'UART (carte Firmware).","warn"); return; }
+  const p=$("keyPass").value||"";
+  keyLastSeen=""; $("keyFound").style.display="none";
+  keyStatus("Séquence : st…"); await fwSend("st"); await new Promise(r=>setTimeout(r,1500));
+  if(p){ keyStatus("Séquence : login…"); await fwSend(p); await new Promise(r=>setTimeout(r,1500)); }
+  keyStatus("Séquence : bledebug…"); await fwSend("bledebug"); await new Promise(r=>setTimeout(r,1500));
+  keyStatus("Séquence : dump keys…"); await fwSend("dump keys"); await new Promise(r=>setTimeout(r,1500));
+  if(!keyPending) keyStatus("Séquence envoyée. Si rien n'est détecté, lance les étapes une par une (le login/bledebug varie selon l'état du module).","warn");
+};
+if($("btnKeyImport")) $("btnKeyImport").onclick=()=>{
+  if(!keyPending){ return; }
+  const mac=($("keyMac").value||"").trim();
+  const name="Vélo UART "+keyPending.key.slice(0,4);
+  if(typeof importBikes==="function"){ importBikes([{name, key:keyPending.key, ukid:keyPending.ukid, model:"", frame:"", mac, backup:""}]); }
+  keyStatus("Clé importée dans le garage ✓ ("+name+", id "+keyPending.ukid+").","ok");
+  if(typeof log==="function") log("Clé lue par UART importée : "+name+" (id "+keyPending.ukid+")","ok");
+};
+if(!navigator.serial && $("btnKeyDump")){ keyUi(false); keyStatus("Web Serial indisponible ici : utilise Chrome sur ordinateur (ou Android avec câble OTG)."); }
 
 // ---------- Mode BMS (Web Serial + Modbus RTU) ----------
 let bmsPort=null;
@@ -2856,7 +2941,7 @@ $("btnBmsPf").onclick=()=>{
     $("btnConnect").disabled=true;
     log("Web Bluetooth non disponible dans ce contexte.","err");
   } else {
-    log("Funmoov v125 prêt. Allume ton vélo et clique « Connecter ».","ok");
+    log("Funmoov v126 prêt. Allume ton vélo et clique « Connecter ».","ok");
   }
   if(!navigator.serial){
     $("btnBmsConnect").disabled=true;
