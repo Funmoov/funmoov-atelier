@@ -2717,12 +2717,20 @@ async function blePatch(){
   try{
     patchStatus("Login…");
     if(!await fwEnsureLogin(pw)){ patchStatus("Login refusé — vérifie le mot de passe debug.","err"); if(btn) btn.disabled=false; return; }
-    patchStatus("Ouverture de la fenêtre BLE (bledebug → blereset → pack-upload)…");
-    patchProg(0); fwProto=true; fwRx=[];
-    await fwSend("bledebug"); await wait(400);
-    await fwSend("blereset"); await wait(250);
-    await fwSend("pack-upload");
-    if(await fwWaitFor([0x43],8000)<0) throw new Error("fenêtre non ouverte (pas de C) — la fenêtre est courte, relance une ou deux fois");
+    patchProg(0); fwProto=true;
+    let opened=false;
+    for(let att=1; att<=8 && !opened; att++){
+      patchStatus("Recherche de la fenêtre BLE… essai "+att+"/8");
+      try{ await fwWrite([0x18,0x18,0x18]); }catch(_){}   // annule un éventuel YMODEM en attente
+      await fwWrite(new TextEncoder().encode("\r"));
+      fwRx=[];
+      await fwSend("bledebug"); await wait(350);
+      await fwSend("blereset"); await wait(220);
+      await fwSend("pack-upload");
+      if(await fwWaitFor([0x43],3000)>=0){ opened=true; break; }
+      await wait(300);
+    }
+    if(!opened) throw new Error("fenêtre non ouverte après 8 essais — la pile interne du module est à ~2 %. Charge le vélo un moment (ou remplace la cellule LiPo du module), puis réessaie");
     patchStatus("Fenêtre ouverte ✓ — envoi du pack…");
     await fwYmodemSend(data, f.name, patchProg);
     fwProto=false; await wait(800); fwTextBuf="";
@@ -3056,7 +3064,7 @@ $("btnBmsPf").onclick=()=>{
     $("btnConnect").disabled=true;
     log("Web Bluetooth non disponible dans ce contexte.","err");
   } else {
-    log("Funmoov v129 prêt. Allume ton vélo et clique « Connecter ».","ok");
+    log("Funmoov v130 prêt. Allume ton vélo et clique « Connecter ».","ok");
   }
   if(!navigator.serial){
     $("btnBmsConnect").disabled=true;
