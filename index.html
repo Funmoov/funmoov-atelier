@@ -2717,21 +2717,23 @@ async function blePatch(){
   try{
     patchStatus("Login…");
     if(!await fwEnsureLogin(pw)){ patchStatus("Login refusé — vérifie le mot de passe debug.","err"); if(btn) btn.disabled=false; return; }
-    patchProg(0); fwProto=true;
+    patchProg(0); fwProto=false;
     let opened=false;
     for(let att=1; att<=8 && !opened; att++){
-      patchStatus("Recherche de la fenêtre BLE… essai "+att+"/8");
+      patchStatus("Recherche de la fenêtre BLE… essai "+att+"/8 (on cherche un flux de C)");
       try{ await fwWrite([0x18,0x18,0x18]); }catch(_){}   // annule un éventuel YMODEM en attente
       await fwWrite(new TextEncoder().encode("\r"));
-      fwRx=[];
+      fwProbeOn=true; fwProbeBuf="";
       await fwSend("bledebug"); await wait(350);
       await fwSend("blereset"); await wait(220);
       await fwSend("pack-upload");
-      if(await fwWaitFor([0x43],3000)>=0){ opened=true; break; }
-      await wait(300);
+      for(let i=0;i<18 && !opened;i++){ await wait(200); if(/C{3,}/.test(fwProbeBuf)) opened=true; }
+      fwProbeOn=false;
+      if(!opened) await wait(300);
     }
-    if(!opened) throw new Error("fenêtre non ouverte après 8 essais — la pile interne du module est à ~2 %. Charge le vélo un moment (ou remplace la cellule LiPo du module), puis réessaie");
-    patchStatus("Fenêtre ouverte ✓ — envoi du pack…");
+    if(!opened) throw new Error("fenêtre non ouverte après 8 essais : aucun vrai flux de « C ». Le bootloader BLE ne répond pas — pile interne du module à ~2 % (charge le vélo, ou remplace la cellule LiPo du module), puis réessaie.");
+    patchStatus("Fenêtre ouverte ✓ (flux de C détecté) — envoi du pack…");
+    fwProto=true; fwRx=[];
     await fwYmodemSend(data, f.name, patchProg);
     fwProto=false; await wait(800); fwTextBuf="";
     patchStatus("Pack envoyé — application (pack-process)…");
@@ -2785,7 +2787,7 @@ async function bleProbe(){
       await fwSend(variantes[v][2]);
       // écoute 6 s : on cherche une rafale de « C » (YMODEM prêt)
       let hit=0, loggedOut=false;
-      for(let i=0;i<30;i++){ await wait(200); if(countC()>=2){ hit=countC(); break; } if(/Login:\s*Error login/i.test(fwProbeBuf)){ loggedOut=true; break; } }
+      for(let i=0;i<30;i++){ await wait(200); if(/C{3,}/.test(fwProbeBuf)){ hit=countC(); break; } if(/Login:\s*Error login/i.test(fwProbeBuf)){ loggedOut=true; break; } }
       fwProbeOn=false;
       if(loggedOut){ bleProbeStatus("Déconnecté pendant la tentative "+(v+1)+" (re-login nécessaire) — je relogue…"); await fwEnsureLogin(pw); }
       if(hit>=2){ bleProbeStatus("✓ Fenêtre détectée ! "+hit+" « C » reçus avec « "+variantes[v].join(" → ")+" ». La puce BLE accepte un flash — envoie-moi le fichier pack, je branche l'envoi.","ok");
@@ -3064,7 +3066,7 @@ $("btnBmsPf").onclick=()=>{
     $("btnConnect").disabled=true;
     log("Web Bluetooth non disponible dans ce contexte.","err");
   } else {
-    log("Funmoov v130 prêt. Allume ton vélo et clique « Connecter ».","ok");
+    log("Funmoov v131 prêt. Allume ton vélo et clique « Connecter ».","ok");
   }
   if(!navigator.serial){
     $("btnBmsConnect").disabled=true;
