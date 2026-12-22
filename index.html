@@ -2688,20 +2688,38 @@ if(!navigator.serial){ $("btnFwConnect").disabled=true; fwSetStatus("Web Serial 
 // ---------- Envoi YMODEM générique (une fois la fenêtre « C » ouverte) ----------
 function patchProg(p){ const b=$("patchProg"); if(b) b.style.width=Math.max(0,Math.min(100,p))+"%"; }
 function patchStatus(t,kind){ const s=$("blePatchStatus"); if(!s) return; s.textContent=t||""; s.style.color= kind==="ok"?"#6fcaa0": kind==="err"?"#ff7b7b": kind==="warn"?"#f0b64a":""; }
-async function fwYmodemSend(data, fname, setProg){
+async function fwYmodemSend(data, fname, setProg, rep){
+  rep=rep||patchStatus;
   const enc=new TextEncoder(), name=enc.encode(fname||"pack.bin"), sz=enc.encode(String(data.length));
   const b0=new Uint8Array(128); b0.set(name.subarray(0,100),0); b0.set(sz,Math.min(name.length,100)+1);
-  await fwSendBlock(fwBlock(0,b0,128,0),"l'en-tête");
-  await fwWaitFor([0x43],10000);
+  // 1) le récepteur doit envoyer un « C » (il demande le fichier) AVANT l'en-tête
+  rep("Attente du « C » (récepteur prêt)…");
+  if(await fwWaitFor([0x43],6000)<0) throw new Error("pas de « C » — la fenêtre s'est refermée avant l'envoi");
+  // 2) en-tête (bloc 0 : nom + taille), avec accusé visible
+  let hdrOk=false;
+  for(let tr=1; tr<=12 && !hdrOk; tr++){
+    await fwWrite(fwBlock(0,b0,128,0));
+    const r=await fwWaitFor([0x06,0x15,0x18],6000);
+    if(r===0x06) hdrOk=true;
+    else if(r===0x18) throw new Error("en-tête annulé par le vélo (CAN)");
+    else if(r===0x15) rep("En-tête refusé (NAK) — essai "+tr+"/12…");
+    else rep("En-tête : pas de réponse — essai "+tr+"/12…");
+  }
+  if(!hdrOk) throw new Error("en-tête jamais accepté (ni ACK ni NAK exploitable)");
+  rep("En-tête accepté ✓ — attente du « C » pour le 1er bloc…");
+  if(await fwWaitFor([0x43],10000)<0) throw new Error("pas de « C » après l'en-tête");
+  // 3) blocs de données
   let seq=1;
   for(let off=0; off<data.length; off+=1024){
     const chunk=data.subarray(off,Math.min(off+1024,data.length));
     await fwSendBlock(fwBlock(seq,chunk, chunk.length>128?1024:128,0x1A),"le bloc "+seq);
-    seq=(seq+1)&0xff; if(setProg) setProg((off+chunk.length)*100/data.length);
+    seq=(seq+1)&0xff; const done=off+chunk.length; if(setProg) setProg(done*100/data.length);
+    rep("Envoi… "+Math.round(done/1024)+" / "+Math.ceil(data.length/1024)+" Ko");
   }
+  // 4) fin de transfert (EOT) + bloc de fin de lot
   let r=-1; for(let tr=0;tr<10 && r!==0x06;tr++){ await fwWrite([0x04]); r=await fwWaitFor([0x06,0x15],5000); }
-  if(r!==0x06) throw new Error("fin de transfert non acquittée");
-  if(await fwWaitFor([0x43],3000)===0x43) await fwSendBlock(fwBlock(0,new Uint8Array(0),128,0),"la fin de lot");
+  if(r!==0x06) throw new Error("fin de transfert (EOT) non acquittée");
+  if(await fwWaitFor([0x43],3000)===0x43) await fwWrite(fwBlock(0,new Uint8Array(0),128,0));
 }
 // ---------- Patch BLE (erreur 23) : ouvre la fenêtre puis flashe le pack ----------
 async function blePatch(){
