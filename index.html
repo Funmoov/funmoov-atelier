@@ -1384,6 +1384,12 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
     </div>
     <div class="btns" style="margin-top:10px"><button id="btnBleProbe" disabled>Sonder la fenêtre BLE (erreur 23)</button></div>
     <div id="bleProbeStatus" class="hint" style="margin-top:6px"></div>
+    <div class="row" style="margin-top:12px;align-items:center">
+      <div class="field" style="flex:1 1 200px"><input type="file" id="packFile" accept=".pack,.bin,.hex,application/octet-stream"></div>
+      <button class="primary" id="btnBlePatch" disabled>Flasher le pack (patch BLE)</button>
+    </div>
+    <div style="height:8px;background:var(--line);border-radius:6px;margin-top:10px;overflow:hidden"><div id="patchProg" style="height:100%;width:0;background:#6fcaa0;transition:width .2s"></div></div>
+    <div id="blePatchStatus" class="hint" style="margin-top:6px"></div>
   </div>
 
   <!-- LECTURE DES CLÉS PAR UART (console série : dump keys) -->
@@ -2580,7 +2586,7 @@ function fwWaitText(re, ms){ return new Promise(res=>{ const t0=Date.now(); cons
 async function fwWrite(bytes){ const w=fwPort.writable.getWriter(); try{ await w.write(bytes instanceof Uint8Array?bytes:new Uint8Array(bytes)); } finally{ w.releaseLock(); } }
 async function fwSend(cmd){ fwTermAppend("> "+cmd+"\n"); await fwWrite(new TextEncoder().encode(cmd+"\r")); }
 function fwUi(on){
-  ["btnFwEsc","btnFwErase","btnFwUpload","btnFwSendCmd","btnKeySt","btnKeyLogin","btnKeyBle","btnKeyDump","btnKeySeq","btnBleProbe"].forEach(i=>{ if($(i)) $(i).disabled=!on; });
+  ["btnFwEsc","btnFwErase","btnFwUpload","btnFwSendCmd","btnKeySt","btnKeyLogin","btnKeyBle","btnKeyDump","btnKeySeq","btnBleProbe","btnBlePatch"].forEach(i=>{ if($(i)) $(i).disabled=!on; });
   const b=$("btnFwConnect"); if(b) b.textContent= on?"Déconnecter l'UART":"Connecter l'UART (115200)";
 }
 async function fwConnect(){
@@ -2678,6 +2684,59 @@ $("btnFwUpload").onclick=()=>{ const f=$("fwFile").files&&$("fwFile").files[0]; 
 $("btnFwSendCmd").onclick=async()=>{ const c=($("fwCmd").value||"").trim(); if(!c) return; await fwSend(c); $("fwCmd").value=""; };
 $("fwCmd").addEventListener("keydown",e=>{ if(e.key==="Enter") $("btnFwSendCmd").click(); });
 if(!navigator.serial){ $("btnFwConnect").disabled=true; fwSetStatus("Web Serial indisponible ici : utilise Chrome sur ordinateur (ou Android avec câble OTG)."); }
+
+// ---------- Envoi YMODEM générique (une fois la fenêtre « C » ouverte) ----------
+function patchProg(p){ const b=$("patchProg"); if(b) b.style.width=Math.max(0,Math.min(100,p))+"%"; }
+function patchStatus(t,kind){ const s=$("blePatchStatus"); if(!s) return; s.textContent=t||""; s.style.color= kind==="ok"?"#6fcaa0": kind==="err"?"#ff7b7b": kind==="warn"?"#f0b64a":""; }
+async function fwYmodemSend(data, fname, setProg){
+  const enc=new TextEncoder(), name=enc.encode(fname||"pack.bin"), sz=enc.encode(String(data.length));
+  const b0=new Uint8Array(128); b0.set(name.subarray(0,100),0); b0.set(sz,Math.min(name.length,100)+1);
+  await fwSendBlock(fwBlock(0,b0,128,0),"l'en-tête");
+  await fwWaitFor([0x43],10000);
+  let seq=1;
+  for(let off=0; off<data.length; off+=1024){
+    const chunk=data.subarray(off,Math.min(off+1024,data.length));
+    await fwSendBlock(fwBlock(seq,chunk, chunk.length>128?1024:128,0x1A),"le bloc "+seq);
+    seq=(seq+1)&0xff; if(setProg) setProg((off+chunk.length)*100/data.length);
+  }
+  let r=-1; for(let tr=0;tr<10 && r!==0x06;tr++){ await fwWrite([0x04]); r=await fwWaitFor([0x06,0x15],5000); }
+  if(r!==0x06) throw new Error("fin de transfert non acquittée");
+  if(await fwWaitFor([0x43],3000)===0x43) await fwSendBlock(fwBlock(0,new Uint8Array(0),128,0),"la fin de lot");
+}
+// ---------- Patch BLE (erreur 23) : ouvre la fenêtre puis flashe le pack ----------
+async function blePatch(){
+  if(typeof fwPort==="undefined" || !fwPort){ patchStatus("Connecte d'abord l'UART.","warn"); return; }
+  const f=$("packFile").files && $("packFile").files[0];
+  if(!f){ patchStatus("Choisis d'abord le fichier pack (.bin).","warn"); return; }
+  const pw=($("keyPass")&&$("keyPass").value)||"";
+  if(!pw){ patchStatus("Renseigne le mot de passe debug (carte « Clés par UART »).","warn"); return; }
+  const data=new Uint8Array(await f.arrayBuffer());
+  if(!data.length){ patchStatus("Fichier vide.","err"); return; }
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const btn=$("btnBlePatch"); if(btn) btn.disabled=true;
+  try{
+    patchStatus("Login…");
+    if(!await fwEnsureLogin(pw)){ patchStatus("Login refusé — vérifie le mot de passe debug.","err"); if(btn) btn.disabled=false; return; }
+    patchStatus("Ouverture de la fenêtre BLE (bledebug → blereset → pack-upload)…");
+    patchProg(0); fwProto=true; fwRx=[];
+    await fwSend("bledebug"); await wait(400);
+    await fwSend("blereset"); await wait(250);
+    await fwSend("pack-upload");
+    if(await fwWaitFor([0x43],8000)<0) throw new Error("fenêtre non ouverte (pas de C) — la fenêtre est courte, relance une ou deux fois");
+    patchStatus("Fenêtre ouverte ✓ — envoi du pack…");
+    await fwYmodemSend(data, f.name, patchProg);
+    fwProto=false; await wait(800); fwTextBuf="";
+    patchStatus("Pack envoyé — application (pack-process)…");
+    await fwSend("pack-process");
+    const ok=await fwWaitText(/\b(OK|done|success|complete)\b/i, 40000);
+    patchProg(100);
+    patchStatus(ok?"Patch appliquée ✓ — tape « exit », coupe/rallume le vélo, puis revérifie l'erreur 23.":"Pack envoyé et pack-process lancé, mais pas de confirmation nette — regarde le terminal.", ok?"ok":"warn");
+    if(typeof log==="function") log("Patch BLE pack "+f.name+" ("+data.length+" o) : "+(ok?"OK":"sans confirmation nette"), ok?"ok":"warn");
+  }catch(e){ fwProto=false; try{ await fwWrite([0x18,0x18,0x18]); }catch(_){}
+    patchStatus("Échec : "+e.message,"err"); if(typeof log==="function") log("Patch BLE échec : "+e.message,"err"); }
+  finally{ fwProto=false; if(btn) btn.disabled=false; }
+}
+if($("btnBlePatch")) $("btnBlePatch").onclick=blePatch;
 
 // ---------- Sonde fenêtre bootloader BLE (erreur 23) ----------
 let fwProbeOn=false, fwProbeBuf="";
@@ -2997,7 +3056,7 @@ $("btnBmsPf").onclick=()=>{
     $("btnConnect").disabled=true;
     log("Web Bluetooth non disponible dans ce contexte.","err");
   } else {
-    log("Funmoov v128 prêt. Allume ton vélo et clique « Connecter ».","ok");
+    log("Funmoov v129 prêt. Allume ton vélo et clique « Connecter ».","ok");
   }
   if(!navigator.serial){
     $("btnBmsConnect").disabled=true;
