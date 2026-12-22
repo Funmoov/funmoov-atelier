@@ -2682,12 +2682,29 @@ if(!navigator.serial){ $("btnFwConnect").disabled=true; fwSetStatus("Web Serial 
 // ---------- Sonde fenêtre bootloader BLE (erreur 23) ----------
 let fwProbeOn=false, fwProbeBuf="";
 function bleProbeStatus(t,kind){ const s=$("bleProbeStatus"); if(!s) return; s.textContent=t||""; s.style.color= kind==="ok"?"#6fcaa0": kind==="err"?"#ff7b7b": kind==="warn"?"#f0b64a":""; }
+async function fwEnsureLogin(pw){
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  fwProbeOn=true; fwProbeBuf="";
+  for(let i=0;i<3;i++){
+    await fwSend(pw); await wait(1000);
+    if(/Welcome to ES3/i.test(fwProbeBuf)){ fwProbeOn=false; return true; }
+    await fwSend("bledebug"); await wait(700);   // déclenche le prompt Login:
+    await fwSend(pw); await wait(1000);
+    if(/Welcome to ES3/i.test(fwProbeBuf)){ fwProbeOn=false; return true; }
+  }
+  const ok=/Welcome to ES3/i.test(fwProbeBuf); fwProbeOn=false; return ok;
+}
 async function bleProbe(){
   if(typeof fwPort==="undefined" || !fwPort){ bleProbeStatus("Connecte d'abord l'UART.","warn"); return; }
+  const pw=($("keyPass")&&$("keyPass").value)||""; 
+  if(!pw){ bleProbeStatus("Renseigne d'abord le mot de passe debug (carte « Clés par UART »).","warn"); return; }
   const btn=$("btnBleProbe"); if(btn) btn.disabled=true;
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
   const countC=()=>((fwProbeBuf.match(/C/g)||[]).length);
   try{
+    bleProbeStatus("Connexion à l'app (login)…");
+    if(!await fwEnsureLogin(pw)){ bleProbeStatus("Login refusé — vérifie le mot de passe debug, puis réessaie.","err"); if(btn) btn.disabled=false; return; }
+    bleProbeStatus("Connecté ✓ — lancement de la sonde…");
     // 3 ordres tentés : on garde le pont ouvert et on reset pendant qu'on écoute.
     const variantes=[
       ["bledebug","blereset","pack-upload"],
@@ -2700,9 +2717,10 @@ async function bleProbe(){
       await fwSend(variantes[v][1]); await wait(250);
       await fwSend(variantes[v][2]);
       // écoute 6 s : on cherche une rafale de « C » (YMODEM prêt)
-      let hit=0;
-      for(let i=0;i<30;i++){ await wait(200); if(countC()>=2){ hit=countC(); break; } }
+      let hit=0, loggedOut=false;
+      for(let i=0;i<30;i++){ await wait(200); if(countC()>=2){ hit=countC(); break; } if(/Login:\s*Error login/i.test(fwProbeBuf)){ loggedOut=true; break; } }
       fwProbeOn=false;
+      if(loggedOut){ bleProbeStatus("Déconnecté pendant la tentative "+(v+1)+" (re-login nécessaire) — je relogue…"); await fwEnsureLogin(pw); }
       if(hit>=2){ bleProbeStatus("✓ Fenêtre détectée ! "+hit+" « C » reçus avec « "+variantes[v].join(" → ")+" ». La puce BLE accepte un flash — envoie-moi le fichier pack, je branche l'envoi.","ok");
         if(typeof log==="function") log("Sonde BLE : fenêtre bootloader trouvée ("+variantes[v].join(" → ")+")","ok");
         if(btn) btn.disabled=false; return; }
@@ -2979,7 +2997,7 @@ $("btnBmsPf").onclick=()=>{
     $("btnConnect").disabled=true;
     log("Web Bluetooth non disponible dans ce contexte.","err");
   } else {
-    log("Funmoov v127 prêt. Allume ton vélo et clique « Connecter ».","ok");
+    log("Funmoov v128 prêt. Allume ton vélo et clique « Connecter ».","ok");
   }
   if(!navigator.serial){
     $("btnBmsConnect").disabled=true;
