@@ -2735,22 +2735,21 @@ async function blePatch(){
   try{
     patchStatus("Login…");
     if(!await fwEnsureLogin(pw)){ patchStatus("Login refusé — vérifie le mot de passe debug.","err"); if(btn) btn.disabled=false; return; }
-    patchProg(0); fwProto=false;
+    patchProg(0); fwProto=false; fwProbeOn=true; fwProbeBuf="";
+    // 1) passer sur la puce BLE (UNE seule fois) — pas de blereset ici
+    patchStatus("Connexion à la puce BLE (bledebug)…");
+    await fwSend("bledebug");
+    let bridged=false;
+    for(let i=0;i<20 && !bridged;i++){ await wait(200); if(/UART8|Connect/i.test(fwProbeBuf)) bridged=true; }
+    // 2) pack-upload → attendre le flux de « C » (jusqu'à ~12 s)
+    patchStatus("pack-upload — attente du flux de « C »…");
+    fwProbeBuf="";
+    await fwSend("pack-upload");
     let opened=false;
-    for(let att=1; att<=8 && !opened; att++){
-      patchStatus("Recherche de la fenêtre BLE… essai "+att+"/8 (on cherche un flux de C)");
-      try{ await fwWrite([0x18,0x18,0x18]); }catch(_){}   // annule un éventuel YMODEM en attente
-      await fwWrite(new TextEncoder().encode("\r"));
-      fwProbeOn=true; fwProbeBuf="";
-      await fwSend("bledebug"); await wait(350);
-      await fwSend("blereset"); await wait(220);
-      await fwSend("pack-upload");
-      for(let i=0;i<18 && !opened;i++){ await wait(200); if(/C{3,}/.test(fwProbeBuf)) opened=true; }
-      fwProbeOn=false;
-      if(!opened) await wait(300);
-    }
-    if(!opened) throw new Error("fenêtre non ouverte après 8 essais : aucun vrai flux de « C ». Le bootloader BLE ne répond pas — pile interne du module à ~2 % (charge le vélo, ou remplace la cellule LiPo du module), puis réessaie.");
-    patchStatus("Fenêtre ouverte ✓ (flux de C détecté) — envoi du pack…");
+    for(let i=0;i<60 && !opened;i++){ await wait(200); if(/C{3,}/.test(fwProbeBuf)) opened=true; }
+    fwProbeOn=false;
+    if(!opened) throw new Error("pas de flux de « C » après pack-upload (12 s). Si le terminal montre « Connect to UART8 » mais aucun C, envoie-moi le texte exact affiché après pack-upload.");
+    patchStatus("Fenêtre ouverte ✓ (flux de C) — envoi du pack…");
     fwProto=true; fwRx=[];
     await fwYmodemSend(data, f.name, patchProg);
     fwProto=false; await wait(800); fwTextBuf="";
@@ -3084,7 +3083,7 @@ $("btnBmsPf").onclick=()=>{
     $("btnConnect").disabled=true;
     log("Web Bluetooth non disponible dans ce contexte.","err");
   } else {
-    log("Funmoov v131 prêt. Allume ton vélo et clique « Connecter ».","ok");
+    log("Funmoov v132 prêt. Allume ton vélo et clique « Connecter ».","ok");
   }
   if(!navigator.serial){
     $("btnBmsConnect").disabled=true;
