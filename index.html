@@ -1386,7 +1386,10 @@ var qrcode=(function(){var P=function(x,w){var g=236,l=17,n=x,s=O[w],t=null,r=0,
     <div id="bleProbeStatus" class="hint" style="margin-top:6px"></div>
     <div class="row" style="margin-top:12px;align-items:center">
       <div class="field" style="flex:1 1 200px"><input type="file" id="packFile" accept=".pack,.bin,.hex,application/octet-stream"></div>
-      <button class="primary" id="btnBlePatch" disabled>Flasher le pack (patch BLE)</button>
+    </div>
+    <div class="btns" style="margin-top:10px">
+      <button id="btnBlePrepare" disabled>1 · Préparer (st → login → bledebug → pack-upload)</button>
+      <button class="primary" id="btnBleSend" disabled>2 · Envoyer le pack</button>
     </div>
     <div style="height:8px;background:var(--line);border-radius:6px;margin-top:10px;overflow:hidden"><div id="patchProg" style="height:100%;width:0;background:#6fcaa0;transition:width .2s"></div></div>
     <div id="blePatchStatus" class="hint" style="margin-top:6px"></div>
@@ -2586,7 +2589,7 @@ function fwWaitText(re, ms){ return new Promise(res=>{ const t0=Date.now(); cons
 async function fwWrite(bytes){ const w=fwPort.writable.getWriter(); try{ await w.write(bytes instanceof Uint8Array?bytes:new Uint8Array(bytes)); } finally{ w.releaseLock(); } }
 async function fwSend(cmd){ fwTermAppend("> "+cmd+"\n"); await fwWrite(new TextEncoder().encode(cmd+"\r")); }
 function fwUi(on){
-  ["btnFwEsc","btnFwErase","btnFwUpload","btnFwSendCmd","btnKeySt","btnKeyLogin","btnKeyBle","btnKeyDump","btnKeySeq","btnBleProbe","btnBlePatch"].forEach(i=>{ if($(i)) $(i).disabled=!on; });
+  ["btnFwEsc","btnFwErase","btnFwUpload","btnFwSendCmd","btnKeySt","btnKeyLogin","btnKeyBle","btnKeyDump","btnKeySeq","btnBleProbe","btnBlePrepare","btnBleSend"].forEach(i=>{ if($(i)) $(i).disabled=!on; });
   const b=$("btnFwConnect"); if(b) b.textContent= on?"Déconnecter l'UART":"Connecter l'UART (115200)";
 }
 async function fwConnect(){
@@ -2721,36 +2724,47 @@ async function fwYmodemSend(data, fname, setProg, rep){
   if(r!==0x06) throw new Error("fin de transfert (EOT) non acquittée");
   if(await fwWaitFor([0x43],3000)===0x43) await fwWrite(fwBlock(0,new Uint8Array(0),128,0));
 }
-// ---------- Patch BLE (erreur 23) : ouvre la fenêtre puis flashe le pack ----------
-async function blePatch(){
+// ---------- Patch BLE (erreur 23) en 2 étapes ----------
+// Étape 1 : st → login → bledebug → pack-upload (laisse voir les C dans le terminal)
+async function blePrepare(){
   if(typeof fwPort==="undefined" || !fwPort){ patchStatus("Connecte d'abord l'UART.","warn"); return; }
-  const f=$("packFile").files && $("packFile").files[0];
-  if(!f){ patchStatus("Choisis d'abord le fichier pack (.bin).","warn"); return; }
   const pw=($("keyPass")&&$("keyPass").value)||"";
   if(!pw){ patchStatus("Renseigne le mot de passe debug (carte « Clés par UART »).","warn"); return; }
+  const wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const btn=$("btnBlePrepare"); if(btn) btn.disabled=true;
+  try{
+    fwProto=false; patchProg(0);
+    // 1) démarrer l'app
+    patchStatus("st (démarrage de l'app)…"); await fwSend("st"); await wait(2200);
+    // 2) login
+    patchStatus("Login…");
+    if(!await fwEnsureLogin(pw)){ patchStatus("Login refusé — vérifie le mot de passe debug.","err"); return; }
+    // 3) bledebug
+    fwProbeOn=true; fwProbeBuf="";
+    patchStatus("bledebug (passage sur la puce BLE)…"); await fwSend("bledebug");
+    for(let i=0;i<20;i++){ await wait(200); if(/UART8|Connect/i.test(fwProbeBuf)) break; }
+    // 4) pack-upload — on laisse le terminal afficher les C
+    fwProbeBuf=""; patchStatus("pack-upload envoyé — regarde le terminal…"); await fwSend("pack-upload");
+    let opened=false;
+    for(let i=0;i<40 && !opened;i++){ await wait(200); if(/C{3,}/.test(fwProbeBuf)) opened=true; }
+    fwProbeOn=false;
+    if(opened) patchStatus("✓ Flux de C détecté — clique « 2 · Envoyer le pack » maintenant.","ok");
+    else patchStatus("pack-upload envoyé. Si des C apparaissent dans le terminal, clique « 2 · Envoyer le pack ». Sinon, le bootloader BLE ne répond pas.","warn");
+  }catch(e){ fwProbeOn=false; patchStatus("Erreur préparation : "+e.message,"err"); }
+  finally{ if(btn) btn.disabled=false; }
+}
+// Étape 2 : envoyer le fichier pack en YMODEM (à faire quand les C défilent)
+async function bleSendPack(){
+  if(typeof fwPort==="undefined" || !fwPort){ patchStatus("Connecte d'abord l'UART.","warn"); return; }
+  const f=$("packFile").files && $("packFile").files[0];
+  if(!f){ patchStatus("Choisis d'abord le fichier pack.","warn"); return; }
   const data=new Uint8Array(await f.arrayBuffer());
   if(!data.length){ patchStatus("Fichier vide.","err"); return; }
   const wait=ms=>new Promise(r=>setTimeout(r,ms));
-  const btn=$("btnBlePatch"); if(btn) btn.disabled=true;
+  const btn=$("btnBleSend"); if(btn) btn.disabled=true;
   try{
-    patchStatus("Login…");
-    if(!await fwEnsureLogin(pw)){ patchStatus("Login refusé — vérifie le mot de passe debug.","err"); if(btn) btn.disabled=false; return; }
-    patchProg(0); fwProto=false; fwProbeOn=true; fwProbeBuf="";
-    // 1) passer sur la puce BLE (UNE seule fois) — pas de blereset ici
-    patchStatus("Connexion à la puce BLE (bledebug)…");
-    await fwSend("bledebug");
-    let bridged=false;
-    for(let i=0;i<20 && !bridged;i++){ await wait(200); if(/UART8|Connect/i.test(fwProbeBuf)) bridged=true; }
-    // 2) pack-upload → attendre le flux de « C » (jusqu'à ~12 s)
-    patchStatus("pack-upload — attente du flux de « C »…");
-    fwProbeBuf="";
-    await fwSend("pack-upload");
-    let opened=false;
-    for(let i=0;i<60 && !opened;i++){ await wait(200); if(/C{3,}/.test(fwProbeBuf)) opened=true; }
-    fwProbeOn=false;
-    if(!opened) throw new Error("pas de flux de « C » après pack-upload (12 s). Si le terminal montre « Connect to UART8 » mais aucun C, envoie-moi le texte exact affiché après pack-upload.");
-    patchStatus("Fenêtre ouverte ✓ (flux de C) — envoi du pack…");
-    fwProto=true; fwRx=[];
+    fwProto=true; fwRx=[]; patchProg(0);
+    patchStatus("Envoi du pack…");
     await fwYmodemSend(data, f.name, patchProg);
     fwProto=false; await wait(800); fwTextBuf="";
     patchStatus("Pack envoyé — application (pack-process)…");
@@ -2760,10 +2774,11 @@ async function blePatch(){
     patchStatus(ok?"Patch appliquée ✓ — tape « exit », coupe/rallume le vélo, puis revérifie l'erreur 23.":"Pack envoyé et pack-process lancé, mais pas de confirmation nette — regarde le terminal.", ok?"ok":"warn");
     if(typeof log==="function") log("Patch BLE pack "+f.name+" ("+data.length+" o) : "+(ok?"OK":"sans confirmation nette"), ok?"ok":"warn");
   }catch(e){ fwProto=false; try{ await fwWrite([0x18,0x18,0x18]); }catch(_){}
-    patchStatus("Échec : "+e.message,"err"); if(typeof log==="function") log("Patch BLE échec : "+e.message,"err"); }
+    patchStatus("Échec envoi : "+e.message,"err"); if(typeof log==="function") log("Patch BLE envoi échec : "+e.message,"err"); }
   finally{ fwProto=false; if(btn) btn.disabled=false; }
 }
-if($("btnBlePatch")) $("btnBlePatch").onclick=blePatch;
+if($("btnBlePrepare")) $("btnBlePrepare").onclick=blePrepare;
+if($("btnBleSend")) $("btnBleSend").onclick=bleSendPack;
 
 // ---------- Sonde fenêtre bootloader BLE (erreur 23) ----------
 let fwProbeOn=false, fwProbeBuf="";
@@ -3083,7 +3098,7 @@ $("btnBmsPf").onclick=()=>{
     $("btnConnect").disabled=true;
     log("Web Bluetooth non disponible dans ce contexte.","err");
   } else {
-    log("Funmoov v132 prêt. Allume ton vélo et clique « Connecter ».","ok");
+    log("Funmoov v134 prêt. Allume ton vélo et clique « Connecter ».","ok");
   }
   if(!navigator.serial){
     $("btnBmsConnect").disabled=true;
